@@ -1,5 +1,8 @@
 # Rotina Inteligente
 
+> **Novo:** [Life Reset Hub](life-reset-hub/) — app de mudança de vida e performance (estudos com Logic Academy,
+> treinos, alimentação, água e calorias por foto com IA). Veja `life-reset-hub/README.md`.
+
 Organizador de rotina diária simples, com estética natural, que avisa você pelo WhatsApp na hora de cada tarefa.
 Vite + React + TypeScript, CSS puro com variáveis. A rotina fica salva no `localStorage` do navegador.
 

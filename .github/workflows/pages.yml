@@ -8,6 +8,7 @@ on:
     # investimentos.yml). Para republicar o Rotina à mão: Actions → Run workflow.
     paths-ignore:
       - "web-investimentos/**"
+      - "life-reset-hub/**"
       - "android-investimentos/**"
       - ".github/workflows/**"
       - "README.md"

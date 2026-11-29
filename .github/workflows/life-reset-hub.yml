@@ -1,0 +1,50 @@
+name: Publicar Life Reset Hub
+
+# Publica só a pasta /life-reset-hub na branch gh-pages (o app Rotina na raiz não é tocado).
+on:
+  push:
+    branches: [main]
+    paths: ["life-reset-hub/**", ".github/workflows/life-reset-hub.yml"]
+  # O workflow da raiz publica com force_orphan e apaga as subpastas: republica logo depois.
+  workflow_run:
+    workflows: ["Publicar no GitHub Pages"]
+    types: [completed]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: life-reset-hub/package-lock.json
+      - name: Gerar o site
+        working-directory: life-reset-hub
+        run: |
+          npm ci
+          npm run build
+        env:
+          BASE_PATH: /${{ github.event.repository.name }}/life-reset-hub/
+          VITE_API_BASE_URL: ${{ vars.LRH_API_BASE_URL }}
+          VITE_LOGIC_ACADEMY_URL: ${{ vars.LRH_LOGIC_ACADEMY_URL }}
+      - name: Enviar para gh-pages/life-reset-hub
+        uses: peaceiris/actions-gh-pages@v4
+        with:
+          github_token: ${{ secrets.GITHUB_TOKEN }}
+          publish_dir: ./life-reset-hub/dist
+          publish_branch: gh-pages
+          destination_dir: life-reset-hub
+          keep_files: true
+          commit_message: "Life Reset Hub: publica o site"
