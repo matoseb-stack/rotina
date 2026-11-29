@@ -74,7 +74,7 @@ export function StepStudy({ draft, setDraft }: StepProps) {
               key={d}
               type="button"
               onClick={() => toggleDay(i)}
-              className={cn("h-11 cursor-pointer rounded-xl text-xs font-semibold transition", s.studyDays.includes(i) ? "bg-primary text-white" : "bg-surface-2 text-muted hover:text-ink")}
+              className={cn("h-11 cursor-pointer rounded-xl text-xs font-semibold transition", s.studyDays.includes(i) ? "bg-primary text-on-primary" : "bg-surface-2 text-muted hover:text-ink")}
             >
               {d}
             </button>

@@ -171,9 +171,9 @@ export function PhotoAIView() {
         {preview ? (
           <div className="relative overflow-hidden rounded-2xl border border-line">
             <img src={preview} alt="Refeição" className="max-h-80 w-full object-cover" />
-            <button onClick={reset} className="absolute right-2 top-2 grid size-8 cursor-pointer place-items-center rounded-full bg-black/55 text-white backdrop-blur" aria-label="Remover foto"><X className="size-4" /></button>
+            <button onClick={reset} className="absolute right-2 top-2 grid size-8 cursor-pointer place-items-center rounded-full bg-black/55 text-on-primary backdrop-blur" aria-label="Remover foto"><X className="size-4" /></button>
             {loading && (
-              <div className="absolute inset-0 grid place-items-center bg-black/40 text-white backdrop-blur-[2px]">
+              <div className="absolute inset-0 grid place-items-center bg-black/40 text-on-primary backdrop-blur-[2px]">
                 <div className="flex flex-col items-center gap-2 text-sm font-semibold"><Loader2 className="size-7 animate-spin" /> Analisando a refeição…</div>
               </div>
             )}
@@ -231,7 +231,7 @@ export function PhotoAIView() {
                 return (
                   <div key={it.key} className={cn("rounded-2xl border p-3 transition", it.include ? "border-line" : "border-dashed border-line opacity-50")}>
                     <div className="flex items-start gap-3">
-                      <button onClick={() => patch(it.key, { include: !it.include })} className={cn("mt-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2", it.include ? "border-primary bg-primary text-white" : "border-line")} aria-label="Incluir">
+                      <button onClick={() => patch(it.key, { include: !it.include })} className={cn("mt-1 grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2", it.include ? "border-primary bg-primary text-on-primary" : "border-line")} aria-label="Incluir">
                         {it.include && <Check className="size-3" strokeWidth={3} />}
                       </button>
                       <div className="min-w-0 flex-1">

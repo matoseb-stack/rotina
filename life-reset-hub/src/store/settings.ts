@@ -11,6 +11,13 @@ interface SettingsState {
   apiBase: string;
   usdaKey: string;
   sidebarCollapsed: boolean;
+  /** Seções da barra lateral recolhidas. */
+  closedGroups: string[];
+  /** Lembretes (notificações do navegador enquanto o app está aberto). */
+  notify: boolean;
+  waterEveryMin: number; // 0 = desligado
+  routineReminders: boolean;
+  focusSound: boolean;
   set: (patch: Partial<Omit<SettingsState, "set">>) => void;
 }
 
@@ -22,6 +29,11 @@ export const useSettings = create<SettingsState>()(
       apiBase: (import.meta.env.VITE_API_BASE_URL as string | undefined) ?? "",
       usdaKey: "",
       sidebarCollapsed: false,
+      closedGroups: [],
+      notify: false,
+      waterEveryMin: 90,
+      routineReminders: true,
+      focusSound: true,
       set: (patch) => set(patch),
     }),
     { name: "lrh-settings", version: 1 },

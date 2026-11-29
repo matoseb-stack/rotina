@@ -1,6 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpen, CalendarDays, Check, ExternalLink, Flame, GraduationCap, Pause, Play, Plus, RotateCcw, Target, Timer, Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { BookOpen, CalendarDays, Check, ExternalLink, Flame, GraduationCap, Pause, Play, Plus, RotateCcw, SkipForward, Target, Timer, Trash2 } from "lucide-react";
 import { useProfile } from "@/store/profile";
+import { focusRemaining, useFocus } from "@/store/focus";
 import { studyStreak, useStudy } from "@/store/study";
 import { Badge, Button, Card, CardTitle, EmptyState, Input, NumberStepper, PageHeader, ProgressBar, ProgressRing, Segmented } from "@/components/ui";
 import { normalizeUrl, useLogicAcademy } from "@/components/LogicAcademyButton";
@@ -8,39 +9,21 @@ import { cn, dayKey, weekKeys, WEEKDAYS_SHORT } from "@/lib/utils";
 
 const PRESETS = [25, 50, 90] as const;
 
-function useFocusTimer(onFinish: (minutes: number) => void) {
-  const [total, setTotal] = useState(25 * 60);
-  const [left, setLeft] = useState(25 * 60);
-  const [running, setRunning] = useState(false);
-  const endAt = useRef<number | null>(null);
-  const finishRef = useRef(onFinish);
-  finishRef.current = onFinish;
-
+/** Adaptador do cronômetro global (store/focus) para esta tela. */
+function useFocusTimer() {
+  const f = useFocus();
+  const [, force] = useState(0);
   useEffect(() => {
-    if (!running) return;
-    const id = window.setInterval(() => {
-      const remaining = Math.max(0, Math.round(((endAt.current ?? Date.now()) - Date.now()) / 1000));
-      setLeft(remaining);
-      if (remaining === 0) {
-        setRunning(false);
-        finishRef.current(Math.round(total / 60));
-        try {
-          navigator.vibrate?.([200, 100, 200]);
-        } catch {
-          /* sem vibração */
-        }
-      }
-    }, 250);
+    if (!f.endAt) return;
+    const id = window.setInterval(() => force((n) => n + 1), 250);
     return () => window.clearInterval(id);
-  }, [running, total]);
-
+  }, [f.endAt]);
+  const left = focusRemaining(f);
   return {
-    total, left, running,
-    setDuration: (min: number) => { setRunning(false); setTotal(min * 60); setLeft(min * 60); },
-    start: () => { endAt.current = Date.now() + left * 1000; setRunning(true); },
-    pause: () => setRunning(false),
-    reset: () => { setRunning(false); setLeft(total); },
-    elapsedMin: Math.round((total - left) / 60),
+    total: f.total, left, running: Boolean(f.endAt), phase: f.phase, cycles: f.cycles, focusMin: f.focusMin, breakMin: f.breakMin,
+    setDuration: (min: number) => f.setDurations(min, min >= 50 ? 10 : 5),
+    start: f.start, pause: f.pause, reset: f.reset, skip: f.skip,
+    elapsedMin: f.phase === "focus" ? Math.round((f.total - left) / 60) : 0,
   };
 }
 
@@ -48,12 +31,14 @@ export function StudyPage() {
   const study = useProfile((s) => s.profile.study);
   const { sessions, tasks, logSession, removeSession, addTask, toggleTask, removeTask } = useStudy();
   const la = useLogicAcademy();
-  const [topic, setTopic] = useState(study.focus);
+  const topic = useFocus((s) => s.topic);
+  const setTopic = useFocus((s) => s.setTopic);
+  useEffect(() => { if (!useFocus.getState().topic && study.focus) setTopic(study.focus); }, [study.focus, setTopic]);
   const [manualMin, setManualMin] = useState(30);
   const [newTask, setNewTask] = useState("");
   const [mode, setMode] = useState<"timer" | "manual">("timer");
 
-  const timer = useFocusTimer((min) => logSession(min, topic || "Sessão de foco"));
+  const timer = useFocusTimer();
 
   const today = dayKey();
   const week = weekKeys();
@@ -77,19 +62,19 @@ export function StudyPage() {
       <PageHeader title="Estudos" subtitle={study.focus ? `Foco: ${study.focus}` : "Organize sua rotina de estudos e acesse o Logic Academy."} />
 
       {/* ---------- Conexão direta Logic Academy ---------- */}
-      <div className="relative mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary-strong to-secondary p-5 text-white shadow-lg shadow-primary/25 sm:p-7">
+      <div className="relative mb-5 overflow-hidden rounded-3xl bg-gradient-to-br from-primary via-primary-strong to-secondary p-5 text-on-primary shadow-lg shadow-primary/25 sm:p-7">
         <div className="pointer-events-none absolute -right-10 -top-16 size-56 rounded-full bg-white/10 blur-2xl" />
         <div className="pointer-events-none absolute -bottom-20 right-24 size-48 rounded-full bg-white/10 blur-2xl" />
         <div className="relative flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
           <div className="flex items-start gap-4">
             <div className="grid size-14 shrink-0 place-items-center rounded-2xl bg-white/15 backdrop-blur"><GraduationCap className="size-7" /></div>
             <div>
-              <div className="text-xs font-semibold uppercase tracking-widest text-white/70">Plataforma de estudos</div>
+              <div className="text-xs font-semibold uppercase tracking-widest text-on-primary/70">Plataforma de estudos</div>
               <h2 className="text-2xl font-bold">Logic Academy</h2>
-              <p className="mt-1 max-w-md text-sm text-white/80">
+              <p className="mt-1 max-w-md text-sm text-on-primary/80">
                 {la.url ? "Continue suas aulas de onde parou. Abra a plataforma e inicie o cronômetro de foco para registrar o tempo." : "Configure o link da sua área de aluno para acessar com um toque."}
               </p>
-              {la.url && <p className="mt-1 truncate text-xs text-white/60">{normalizeUrl(la.url).replace(/^https?:\/\//, "")}</p>}
+              {la.url && <p className="mt-1 truncate text-xs text-on-primary/60">{normalizeUrl(la.url).replace(/^https?:\/\//, "")}</p>}
             </div>
           </div>
           <div className="flex flex-col gap-2 sm:items-end">
@@ -101,7 +86,7 @@ export function StudyPage() {
                 onClick={() => { la.open(); setMode("timer"); if (!timer.running) timer.start(); }}
                 className="inline-flex h-10 cursor-pointer items-center justify-center gap-2 rounded-xl bg-white/15 px-4 text-xs font-semibold backdrop-blur transition hover:bg-white/25"
               >
-                <Timer className="size-4" /> Abrir e iniciar foco de {Math.round(timer.total / 60)} min
+                <Timer className="size-4" /> Abrir e iniciar foco de {timer.focusMin} min
               </button>
             )}
           </div>
@@ -144,31 +129,32 @@ export function StudyPage() {
           <Input className="mb-4" value={topic} onChange={(e) => setTopic(e.target.value)} placeholder="Tema da sessão (ex.: Módulo 3 — estruturas condicionais)" />
           {mode === "timer" ? (
             <div className="flex flex-col items-center">
-              <ProgressRing value={timer.total - timer.left} max={timer.total} size={200} stroke={12}>
+              <ProgressRing value={timer.total - timer.left} max={timer.total} size={200} stroke={12} color={timer.phase === "focus" ? "var(--c-primary)" : "var(--c-success)"}>
                 <div>
                   <div className="font-mono text-4xl font-bold tabular-nums">{mm}:{ss}</div>
-                  <div className="text-xs text-muted">{timer.running ? "Foco total" : timer.left === 0 ? "Concluído! ✓" : "Pronto"}</div>
+                  <div className="text-xs text-muted">{timer.phase === "break" ? `Pausa de ${timer.breakMin} min ☕` : timer.running ? "Foco total" : "Pronto"} · {timer.cycles} ciclo(s)</div>
                 </div>
               </ProgressRing>
               <div className="mt-4 flex gap-2">
                 {PRESETS.map((p) => (
-                  <Button key={p} size="sm" variant={timer.total === p * 60 ? "soft" : "ghost"} onClick={() => timer.setDuration(p)}>{p} min</Button>
+                  <Button key={p} size="sm" variant={timer.focusMin === p ? "soft" : "ghost"} onClick={() => timer.setDuration(p)}>{p} min</Button>
                 ))}
               </div>
               <div className="mt-4 flex gap-2">
                 {timer.running ? (
                   <Button size="lg" variant="outline" onClick={timer.pause}><Pause className="size-4" /> Pausar</Button>
                 ) : (
-                  <Button size="lg" onClick={timer.start} disabled={timer.left === 0}><Play className="size-4" /> {timer.left < timer.total ? "Continuar" : "Iniciar"}</Button>
+                  <Button size="lg" onClick={timer.start}><Play className="size-4" /> {timer.left < timer.total ? "Continuar" : "Iniciar"}</Button>
                 )}
-                <Button size="lg" variant="ghost" onClick={timer.reset}><RotateCcw className="size-4" /></Button>
+                <Button size="lg" variant="ghost" onClick={timer.reset} aria-label="Reiniciar"><RotateCcw className="size-4" /></Button>
+                <Button size="lg" variant="ghost" onClick={timer.skip} aria-label="Pular fase"><SkipForward className="size-4" /></Button>
                 {!timer.running && timer.elapsedMin > 0 && timer.left > 0 && (
                   <Button size="lg" variant="soft" onClick={() => { logSession(timer.elapsedMin, topic || "Sessão de foco"); timer.reset(); }}>
                     <Check className="size-4" /> Registrar {timer.elapsedMin} min
                   </Button>
                 )}
               </div>
-              <p className="mt-3 text-center text-[11px] text-faint">Ao terminar, a sessão é registrada automaticamente.</p>
+              <p className="mt-3 text-center text-[11px] text-faint">Pomodoro: ao fim de cada foco a sessão é registrada e começa a pausa. O cronômetro continua rodando mesmo trocando de página.</p>
             </div>
           ) : (
             <div className="flex flex-wrap items-end gap-3">
@@ -211,7 +197,7 @@ export function StudyPage() {
             <ul className="space-y-1.5">
               {tasks.map((t) => (
                 <li key={t.id} className="group flex items-center gap-3 rounded-xl px-2 py-2 hover:bg-surface-2">
-                  <button onClick={() => toggleTask(t.id)} className={cn("grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition", t.done ? "border-success bg-success text-white" : "border-line")}>
+                  <button onClick={() => toggleTask(t.id)} className={cn("grid size-5 shrink-0 cursor-pointer place-items-center rounded-md border-2 transition", t.done ? "border-success bg-success text-on-primary" : "border-line")}>
                     {t.done && <Check className="size-3" strokeWidth={3} />}
                   </button>
                   <span className={cn("flex-1 text-sm", t.done && "text-faint line-through")}>{t.title}</span>

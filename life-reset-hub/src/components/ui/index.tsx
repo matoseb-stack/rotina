@@ -28,8 +28,8 @@ export function CardTitle({ icon, title, action, subtitle }: { icon?: ReactNode;
 
 type Variant = "primary" | "secondary" | "ghost" | "outline" | "danger" | "soft";
 const VARIANT: Record<Variant, string> = {
-  primary: "bg-primary text-white hover:bg-primary-strong shadow-sm shadow-primary/30",
-  secondary: "bg-secondary text-white hover:opacity-90",
+  primary: "bg-primary text-on-primary hover:bg-primary-strong shadow-sm shadow-primary/30",
+  secondary: "bg-secondary text-on-primary hover:opacity-90",
   soft: "bg-primary-soft text-primary hover:brightness-95",
   ghost: "text-muted hover:bg-surface-2 hover:text-ink",
   outline: "border border-line bg-surface hover:bg-surface-2",
@@ -143,7 +143,7 @@ export function ChoiceCard({ selected, onClick, icon, title, desc }: { selected:
         selected ? "border-primary bg-primary-soft ring-4 ring-primary/10" : "border-line bg-surface hover:border-primary/40",
       )}
     >
-      {icon && <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl", selected ? "bg-primary text-white" : "bg-surface-2 text-muted")}>{icon}</div>}
+      {icon && <div className={cn("grid size-9 shrink-0 place-items-center rounded-xl", selected ? "bg-primary text-on-primary" : "bg-surface-2 text-muted")}>{icon}</div>}
       <div>
         <div className="text-sm font-semibold">{title}</div>
         {desc && <div className="mt-0.5 text-xs text-muted">{desc}</div>}

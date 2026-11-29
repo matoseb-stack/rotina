@@ -42,7 +42,7 @@ export function ExerciseCatalog({ onPick, picked = [] }: { onPick?: (e: Exercise
       />
       <div className="scrollbar-none mb-4 flex gap-1.5 overflow-x-auto pb-1">
         {MUSCLES.map((m) => (
-          <button key={m} onClick={() => setMuscle(muscle === m ? null : m)} className={cn("h-7 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium capitalize transition", muscle === m ? "border-primary bg-primary text-white" : "border-line text-muted hover:text-ink")}>
+          <button key={m} onClick={() => setMuscle(muscle === m ? null : m)} className={cn("h-7 shrink-0 cursor-pointer rounded-full border px-3 text-xs font-medium capitalize transition", muscle === m ? "border-primary bg-primary text-on-primary" : "border-line text-muted hover:text-ink")}>
             {m}
           </button>
         ))}

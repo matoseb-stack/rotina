@@ -8,78 +8,86 @@
    Cada token tem a versão clara (:root) e a escura (.dark).
    ========================================================================== */
 :root {
-  /* Cor primária / destaque */
-  --c-primary: #7c5cff;
-  --c-primary-strong: #6644f5;
-  --c-primary-soft: #efeaff;
-  /* Cor secundária / apoio */
-  --c-secondary: #06b6d4;
-  --c-secondary-soft: #e0f7fb;
+  /* Identidade alinhada ao Logic Academy (logicacademy.web.app):
+     neutros "zinco", destaque ciano da marca e fonte Geist. */
+  /* Cor primária / destaque (ciano Logic) */
+  --c-primary: #00b8d4;
+  --c-primary-strong: #0097b2;
+  --c-primary-soft: #e3f9fc;
+  --c-on-primary: #03141a;
+  /* Cor secundária / apoio (azul do gradiente do logo) */
+  --c-secondary: #2f6bff;
+  --c-secondary-soft: #e8efff;
 
   /* Fundo principal */
-  --c-bg: #f6f7fb;
+  --c-bg: #fafafa;
   /* Superfícies / cards */
   --c-surface: #ffffff;
-  --c-surface-2: #f0f2f8;
-  --c-border: #e3e6ef;
+  --c-surface-2: #f4f4f5;
+  --c-border: #e4e4e7;
 
   /* Textos principais e secundários */
-  --c-text: #14162b;
-  --c-text-muted: #5d6280;
-  --c-text-faint: #9297b0;
+  --c-text: #0a0a0a;
+  --c-text-muted: #71717a;
+  --c-text-faint: #a1a1aa;
 
   /* Estados e feedbacks */
   --c-success: #16a34a;
   --c-warning: #d97706;
-  --c-danger: #e11d48;
+  --c-danger: #dc2626;
   --c-info: #2563eb;
 
-  /* Metas: água e macros */
+  /* Metas: água, macros, sono, humor */
   --c-water: #0ea5e9;
   --c-protein: #f43f5e;
   --c-carbs: #f59e0b;
   --c-fat: #a855f7;
-  --c-kcal: #7c5cff;
-  --c-rest: #64748b;
+  --c-kcal: #00a5c0;
+  --c-rest: #71717a;
+  --c-sleep: #6366f1;
 
-  --shadow-card: 0 1px 2px rgb(20 22 43 / 0.04), 0 8px 24px -12px rgb(20 22 43 / 0.12);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.04), 0 1px 1px rgb(0 0 0 / 0.02);
 }
 
+/* "Tema preto", como no Logic Academy */
 .dark {
-  --c-primary: #9b85ff;
-  --c-primary-strong: #b3a2ff;
-  --c-primary-soft: #251f45;
-  --c-secondary: #22d3ee;
-  --c-secondary-soft: #0f2f36;
+  --c-primary: #00e5ff;
+  --c-primary-strong: #5cf0ff;
+  --c-primary-soft: #062a30;
+  --c-on-primary: #03141a;
+  --c-secondary: #4d86ff;
+  --c-secondary-soft: #0f1d3d;
 
-  --c-bg: #0b0c16;
-  --c-surface: #14162a;
-  --c-surface-2: #1c1f38;
-  --c-border: #272a48;
+  --c-bg: #09090b;
+  --c-surface: #111113;
+  --c-surface-2: #18181b;
+  --c-border: #27272a;
 
-  --c-text: #eef0ff;
-  --c-text-muted: #a5a9c7;
-  --c-text-faint: #6c7194;
+  --c-text: #fafafa;
+  --c-text-muted: #a1a1aa;
+  --c-text-faint: #71717a;
 
-  --c-success: #22c55e;
+  --c-success: #4ade80;
   --c-warning: #fbbf24;
-  --c-danger: #fb7185;
+  --c-danger: #f87171;
   --c-info: #60a5fa;
 
   --c-water: #38bdf8;
   --c-protein: #fb7185;
   --c-carbs: #fbbf24;
   --c-fat: #c084fc;
-  --c-kcal: #9b85ff;
-  --c-rest: #94a3b8;
+  --c-kcal: #00e5ff;
+  --c-rest: #a1a1aa;
+  --c-sleep: #818cf8;
 
-  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.3), 0 10px 30px -14px rgb(0 0 0 / 0.6);
+  --shadow-card: 0 1px 2px rgb(0 0 0 / 0.4);
 }
 
 @theme inline {
   --color-primary: var(--c-primary);
   --color-primary-strong: var(--c-primary-strong);
   --color-primary-soft: var(--c-primary-soft);
+  --color-on-primary: var(--c-on-primary);
   --color-secondary: var(--c-secondary);
   --color-secondary-soft: var(--c-secondary-soft);
   --color-bg: var(--c-bg);
@@ -99,7 +107,12 @@
   --color-fat: var(--c-fat);
   --color-kcal: var(--c-kcal);
   --color-rest: var(--c-rest);
-  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --color-sleep: var(--c-sleep);
+  --font-sans: "Geist", ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --font-mono: "Geist Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+  --radius-xl: 10px;
+  --radius-2xl: 14px;
+  --radius-3xl: 18px;
   --shadow-card: var(--shadow-card);
 }
 

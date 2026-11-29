@@ -60,7 +60,7 @@ export function WeekView({ onGoTemplates }: { onGoTemplates: () => void }) {
                     {day.workoutIds.map((id) => {
                       const w = wById(id);
                       return w ? (
-                        <span key={id} className="truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-white" style={{ background: colorVar(w.color) }}>{w.name.split(/[—-]/)[0].trim()}</span>
+                        <span key={id} className="truncate rounded-md px-1.5 py-0.5 text-[10px] font-semibold text-on-primary" style={{ background: colorVar(w.color) }}>{w.name.split(/[—-]/)[0].trim()}</span>
                       ) : null;
                     })}
                     {day.cardio.map((c) => (
@@ -102,7 +102,7 @@ export function WeekView({ onGoTemplates }: { onGoTemplates: () => void }) {
                 <div key={id} className="rounded-2xl border border-line p-3">
                   <div className="mb-2 flex flex-wrap items-center gap-3">
                     <div className="flex min-w-[180px] flex-1 items-center gap-3">
-                      <div className="grid size-9 shrink-0 place-items-center rounded-xl text-white" style={{ background: colorVar(w.color) }}><Dumbbell className="size-4" /></div>
+                      <div className="grid size-9 shrink-0 place-items-center rounded-xl text-on-primary" style={{ background: colorVar(w.color) }}><Dumbbell className="size-4" /></div>
                       <div className="min-w-0 flex-1">
                         <div className="truncate font-semibold">{w.name}</div>
                         <div className="text-[11px] text-muted">{w.items.length} exercícios · ~{estimateMinutes(w)} min</div>

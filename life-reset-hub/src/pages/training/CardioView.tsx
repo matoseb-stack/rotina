@@ -51,7 +51,7 @@ export function CardioView() {
           <div className="mt-4 mb-2 text-xs font-semibold text-muted">Em quais dias?</div>
           <div className="grid grid-cols-7 gap-1.5">
             {WEEKDAYS_SHORT.map((d, i) => (
-              <button key={d} title={WEEKDAYS[i]} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])} className={cn("flex h-14 cursor-pointer flex-col items-center justify-center rounded-xl text-xs font-semibold transition", days.includes(i) ? "bg-primary text-white" : "bg-surface-2 text-muted")}>
+              <button key={d} title={WEEKDAYS[i]} onClick={() => setDays(days.includes(i) ? days.filter((x) => x !== i) : [...days, i])} className={cn("flex h-14 cursor-pointer flex-col items-center justify-center rounded-xl text-xs font-semibold transition", days.includes(i) ? "bg-primary text-on-primary" : "bg-surface-2 text-muted")}>
                 {d}
                 <span className="text-[9px] font-normal opacity-80">{week[i].rest ? "descanso" : week[i].workoutIds.length ? "treino" : "livre"}</span>
               </button>

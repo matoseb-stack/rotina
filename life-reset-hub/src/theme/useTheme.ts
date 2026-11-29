@@ -11,7 +11,7 @@ function apply(pref: ThemePref, animate: boolean) {
     window.setTimeout(() => root.classList.remove("theme-transition"), 400);
   }
   root.classList.toggle("dark", dark);
-  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#0b0c16" : "#7c5cff");
+  document.querySelector('meta[name="theme-color"]')?.setAttribute("content", dark ? "#09090b" : "#fafafa");
   try {
     localStorage.setItem("lrh-theme", pref);
   } catch {
