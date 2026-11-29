@@ -1,18 +1,21 @@
 import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
-import { BookOpen, Check, Download, Dumbbell, KeyRound, Monitor, Moon, Palette, RefreshCcw, Server, Sparkles, Sun, Upload, UserRound, Utensils } from "lucide-react";
+import { Bell, BookOpen, Check, Download, Dumbbell, KeyRound, Monitor, Moon, Palette, RefreshCcw, Server, Sparkles, Sun, Upload, UserRound, Utensils } from "lucide-react";
 import type { Profile } from "@/types";
 import { useProfile } from "@/store/profile";
 import { useSettings, type ThemePref } from "@/store/settings";
 import { useTraining } from "@/store/training";
 import { useNutrition } from "@/store/nutrition";
 import { useStudy } from "@/store/study";
+import { useRoutine } from "@/store/routine";
+import { useWellbeing } from "@/store/wellbeing";
+import { notificationsSupported, notify, requestNotificationPermission } from "@/lib/notify";
 import { useToggleTheme } from "@/theme/useTheme";
-import { Badge, Button, Card, CardTitle, ChoiceCard, Field, Input, PageHeader, Segmented } from "@/components/ui";
+import { Badge, Button, Card, CardTitle, ChoiceCard, Field, Input, PageHeader, Segmented, Select } from "@/components/ui";
 import { StepBody, StepFitness, StepNutrition, StepStudy } from "./onboardingSteps";
 
 type Section = "body" | "study" | "fitness" | "nutrition";
-const STORAGE_KEYS = ["lrh-profile", "lrh-training", "lrh-nutrition", "lrh-study", "lrh-settings"];
+const STORAGE_KEYS = ["lrh-profile", "lrh-training", "lrh-nutrition", "lrh-study", "lrh-routine", "lrh-wellbeing", "lrh-focus", "lrh-settings"];
 
 function TriageEditor() {
   const stored = useProfile((s) => s.profile);
@@ -119,11 +122,49 @@ function AISettings() {
   );
 }
 
+function Reminders() {
+  const { notify: enabled, waterEveryMin, routineReminders, focusSound, set } = useSettings();
+  const [perm, setPerm] = useState(notificationsSupported() ? Notification.permission : "denied");
+  return (
+    <Card>
+      <CardTitle icon={<Bell className="size-4" />} title="Lembretes" subtitle="Avisos de água, tarefas da rotina e fim do foco." />
+      <div className="space-y-3">
+        <div className="flex items-center justify-between gap-3 rounded-xl bg-surface-2 p-3">
+          <div className="text-sm">
+            <div className="font-semibold">Notificações do sistema</div>
+            <div className="text-xs text-muted">{!notificationsSupported() ? "Este navegador não suporta." : perm === "granted" ? "Permitidas neste aparelho." : perm === "denied" ? "Bloqueadas — libere nas configurações do navegador." : "Ainda não permitidas."}</div>
+          </div>
+          <Button size="sm" variant={enabled && perm === "granted" ? "soft" : "primary"} disabled={!notificationsSupported() || perm === "denied"} onClick={async () => {
+            const ok = await requestNotificationPermission();
+            setPerm(notificationsSupported() ? Notification.permission : "denied");
+            set({ notify: ok ? !enabled || perm !== "granted" : false });
+            if (ok) notify("Lembretes ativados", "Você será avisado enquanto o app estiver aberto.", "🔔");
+          }}>{enabled && perm === "granted" ? "Ativadas ✓" : "Ativar"}</Button>
+        </div>
+        <Field label="Lembrete de água" hint="Só dentro do seu horário acordado e enquanto faltar água para a meta.">
+          <Select value={waterEveryMin} onChange={(e) => set({ waterEveryMin: +e.target.value })}>
+            <option value={0}>Desligado</option>
+            <option value={45}>A cada 45 min</option>
+            <option value={60}>A cada 1 hora</option>
+            <option value={90}>A cada 1h30</option>
+            <option value={120}>A cada 2 horas</option>
+          </Select>
+        </Field>
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm"><span>Avisar as tarefas da rotina no horário</span><input type="checkbox" className="size-4 accent-[var(--c-primary)]" checked={routineReminders} onChange={(e) => set({ routineReminders: e.target.checked })} /></label>
+        <label className="flex cursor-pointer items-center justify-between gap-3 text-sm"><span>Som ao terminar foco/pausa</span><input type="checkbox" className="size-4 accent-[var(--c-primary)]" checked={focusSound} onChange={(e) => set({ focusSound: e.target.checked })} /></label>
+        <p className="text-[11px] text-faint">Os avisos funcionam com o app aberto (em uma aba ou instalado). No celular, adicione à tela inicial para usar como app.</p>
+      </div>
+    </Card>
+  );
+}
+
 function DataSettings() {
   const resetProfile = useProfile((s) => s.reset);
   const clearTraining = useTraining((s) => s.clearAll);
   const clearNutrition = useNutrition((s) => s.clearAll);
   const clearStudy = useStudy((s) => s.clearAll);
+  const clearRoutine = useRoutine((s) => s.clearAll);
+  const clearWellbeing = useWellbeing((s) => s.clearAll);
   const navigate = useNavigate();
 
   const exportData = () => {
@@ -167,7 +208,7 @@ function DataSettings() {
           variant="danger"
           onClick={() => {
             if (!confirm("Apagar todos os dados e recomeçar a triagem?")) return;
-            clearTraining(); clearNutrition(); clearStudy(); resetProfile();
+            clearTraining(); clearNutrition(); clearStudy(); clearRoutine(); clearWellbeing(); resetProfile();
             navigate("/triagem", { replace: true });
           }}
         >
@@ -186,6 +227,7 @@ export function ProfilePage() {
         <div className="xl:col-span-2"><TriageEditor /></div>
         <div className="space-y-5">
           <Appearance />
+          <Reminders />
           <AISettings />
           <DataSettings />
         </div>

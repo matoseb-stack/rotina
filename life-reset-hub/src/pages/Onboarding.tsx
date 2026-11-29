@@ -3,6 +3,7 @@ import { useNavigate } from "react-router-dom";
 import { ArrowLeft, ArrowRight, BookOpen, Check, Dumbbell, Sparkles, UserRound, Utensils } from "lucide-react";
 import { useProfile } from "@/store/profile";
 import { useTraining } from "@/store/training";
+import { starterRoutine, useRoutine } from "@/store/routine";
 import { Button, Card, Stat } from "@/components/ui";
 import { StepBody, StepFitness, StepNutrition, StepStudy } from "./onboardingSteps";
 import { recommendTemplate } from "@/lib/recommend";
@@ -37,6 +38,11 @@ export function OnboardingPage() {
   const finish = () => {
     save({ ...draft, completedAt: draft.completedAt ?? new Date().toISOString() });
     if (applyTpl) applyTemplate(tpl.id);
+    const routine = useRoutine.getState();
+    if (!routine.seeded && routine.tasks.length === 0) {
+      const r = starterRoutine({ wakeHour: draft.nutrition.wakeHour, sleepHour: draft.nutrition.sleepHour, studyDays: draft.study.studyDays, studyMinutes: draft.study.dailyMinutes });
+      routine.seed(r.tasks, r.habits);
+    }
     navigate("/", { replace: true });
   };
 
@@ -45,7 +51,7 @@ export function OnboardingPage() {
       <div className="mx-auto flex min-h-dvh max-w-2xl flex-col px-4 pb-6 pt-6 sm:pt-10">
         <div className="mb-6 flex items-center justify-between">
           <div className="flex items-center gap-2.5">
-            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-white">
+            <div className="grid size-9 place-items-center rounded-xl bg-gradient-to-br from-primary to-secondary text-on-primary">
               <Sparkles className="size-4" />
             </div>
             <div>
@@ -112,6 +118,10 @@ export function OnboardingPage() {
                   <Stat label="Gorduras" value={`${draft.nutrition.fatG} g`} color="var(--c-fat)" />
                   <Stat label="Água" value={fmtMl(draft.nutrition.waterMl)} color="var(--c-water)" />
                 </div>
+              </Card>
+              <Card>
+                <div className="mb-1 flex items-center gap-2 text-sm font-semibold"><Sparkles className="size-4 text-primary" /> Rotina e hábitos</div>
+                <p className="text-sm text-muted">Vamos montar uma rotina inicial com seus horários (acordar às {draft.nutrition.wakeHour}h, dormir às {draft.nutrition.sleepHour}h, estudo no Logic Academy) e 4 hábitos simples. Você ajusta tudo depois.</p>
               </Card>
               <p className="text-center text-[11px] text-faint">Estimativas baseadas em fórmulas científicas (Mifflin-St Jeor). Não substituem a orientação de um profissional.</p>
             </div>
