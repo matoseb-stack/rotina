@@ -1,7 +1,13 @@
 # Life Reset Hub
 
-App web responsivo de **mudança de vida e performance pessoal**: estudos (com acesso direto ao Logic Academy), treinos com
-semana planejada, cardio e modelos prontos, e alimentação com controle de água, macros e **estimativa de calorias por foto com IA**.
+App web responsivo de **rotina, mudança de vida e performance pessoal**: rotina do dia com horários e lembretes, hábitos,
+estudos com cronômetro Pomodoro e acesso direto ao [Logic Academy](https://logicacademy.web.app), treinos com semana
+planejada, cardio e modelos prontos, alimentação com água, macros e **estimativa de calorias por foto com IA**, sono,
+humor/diário, peso e um resumo semanal com conquistas.
+
+A identidade visual e a navegação seguem o Logic Academy: neutros "zinco", destaque ciano `#00e5ff`, fonte Geist,
+"tema preto", barra lateral em seções recolhíveis no computador e, no celular, barra inferior com 4 atalhos + **Mais**
+(abre a gaveta com o menu completo).
 
 - **Stack:** Vite + React 19 + TypeScript + Tailwind CSS v4 + Zustand + React Router
 - **IA:** Claude (Anthropic SDK), com saída estruturada (JSON validado com Zod)
@@ -14,13 +20,19 @@ semana planejada, cardio e modelos prontos, e alimentação com controle de águ
 | Aba | O que tem |
 | --- | --- |
 | **Triagem** | Fluxo inicial em 5 etapas (você, estudos, treinos, alimentação, resumo). Calcula metabolismo (Mifflin-St Jeor), calorias, macros e meta de água; sugere um modelo de treino. Editável a qualquer momento em **Perfil**. |
-| **Início** | Resumo do dia: treino de hoje, água, estudo, calorias/macros e % de metas cumpridas. |
-| **Estudos** | Botão de conexão direta com o **Logic Academy**, cronômetro de foco (25/50/90 min) que registra a sessão, metas diária/semanal, sequência de dias, gráfico da semana, checklist de metas e histórico. |
+| **Início** | Resumo do dia: próximas tarefas da rotina, hábitos de hoje, sono/humor, treino, água, estudo, calorias/macros e % de metas cumpridas. |
+| **Rotina do dia** | Tarefas com horário, duração, categoria e dias de repetição; linha do tempo por manhã/tarde/noite, "agora", "a seguir" e atrasadas; navegação entre dias; rotina sugerida a partir da triagem; lembrete no horário. |
+| **Hábitos** | Meta diária (ex.: 10 páginas), dias da semana, contador, sequência (🔥), últimos 7 dias e mapa de calor de 12 semanas. |
+| **Sono e humor** | Registro de horário de dormir/acordar e qualidade, meta de sono, média, regularidade e débito da semana; check-in de humor e energia, sentimentos, gratidão e diário. |
+| **Progresso** | Pontuação da semana e comparação com a anterior (estudo, treinos, água, hábitos, rotina, sono, calorias, humor), conquistas e evolução de peso/cintura com peso-meta. |
+| **Estudos** | Botão de conexão direta com o **Logic Academy** (`logicacademy.web.app`), cronômetro Pomodoro global (foco + pausa, continua ao trocar de página e aparece em miniatura na lateral) que registra a sessão, metas diária/semanal, sequência de dias, gráfico da semana, checklist de metas e histórico. |
 | **Treinos** | **Semana** (dias de treino e descanso explícito, concluir treino/cardio), **Meus treinos** (montagem com séries, repetições e descanso), **Exercícios** (51 exercícios com nome correto, foto demonstrativa animada e execução passo a passo, postura e pontos de atenção), **Corrida e cardio** (12 opções para encaixar nos dias) e **Modelos** (PPL, Upper/Lower, ABC, Full Body, Emagrecimento, Rumo aos 5 km, Em casa). |
 | **Alimentação** | **Água** (adição rápida, valor personalizado, quanto falta, ritmo ideal por horário e dicas), **Macros e refeições** (calorias/proteínas/carboidratos/gorduras vs. meta), **Foto com IA** (estimativa por item, porções editáveis e consulta automática de produtos embalados no Open Food Facts/USDA) e **Bases nutricionais** (busca por nome ou código de barras). |
 
-Navegação adaptativa: barra lateral recolhível no desktop/tablet, barra inferior + topo no celular, transições suaves e
-tema **claro / escuro / automático** salvo no aparelho.
+**Lembretes** (Perfil → Lembretes): notificações de água a cada X minutos dentro do horário acordado, das tarefas da rotina
+no horário e do fim do foco/pausa (com som). Funcionam com o app aberto em uma aba ou instalado na tela inicial.
+
+Tema **claro / preto / automático** salvo no aparelho.
 
 ## Estrutura
 
@@ -79,7 +91,7 @@ npm run typecheck
 | `CLAUDE_MODEL` | servidor | Modelo da análise (padrão `claude-opus-5-5`). |
 | `USDA_API_KEY` | servidor | Chave gratuita da USDA FoodData Central (https://fdc.nal.usda.gov/api-key-signup). Sem ela usa `DEMO_KEY`, com limite baixo. |
 | `CORS_ORIGIN` | servidor | Origem liberada para chamar a API (padrão `*`). Ex.: `https://matoseb-stack.github.io`. |
-| `VITE_LOGIC_ACADEMY_URL` | build | Link padrão do Logic Academy. O usuário também pode definir na triagem/Perfil. |
+| `VITE_LOGIC_ACADEMY_URL` | build | Link do Logic Academy (padrão `https://logicacademy.web.app`). O usuário também pode trocar na triagem/Perfil. |
 | `VITE_API_BASE_URL` | build | URL da API quando o site e a API estão em domínios diferentes (ex.: site no GitHub Pages, API na Vercel). |
 | `BASE_PATH` | build | Caminho base do site (ex.: `/rotina/life-reset-hub/` no GitHub Pages). |
 
