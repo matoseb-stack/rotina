@@ -1,0 +1,9 @@
+#!/bin/sh
+# Cadastra a digital do usuário atual (rode uma vez, no terminal).
+if ! fprintd-list "$USER" >/dev/null 2>&1; then
+    echo "Nenhum leitor de digital suportado foi encontrado pelo fprintd."
+    echo "Veja tablet-linux/README.md, seção 'Biometria'."
+    exit 1
+fi
+echo "Encoste o dedo no leitor várias vezes até concluir..."
+fprintd-enroll -f right-index-finger "$USER"

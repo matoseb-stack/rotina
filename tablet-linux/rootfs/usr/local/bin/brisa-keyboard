@@ -1,0 +1,14 @@
+#!/bin/sh
+# Teclado na tela (wvkbd). Uso: brisa-keyboard show|hide|toggle
+. /etc/brisa/brisa.conf
+start() {
+    pgrep -x wvkbd-mobintl >/dev/null || \
+        wvkbd-mobintl -L "${KEYBOARD_HEIGHT:-300}" --fn "Inter 18" \
+            --bg 0f172a --fg 1e293b --fg-sp 334155 --press 38bdf8 --text e2e8f0 --hidden &
+    sleep 0.3
+}
+case "${1:-toggle}" in
+    show)   start; pkill -SIGUSR2 -x wvkbd-mobintl ;;
+    hide)   pkill -SIGUSR1 -x wvkbd-mobintl ;;
+    toggle) start; pkill -SIGRTMIN -x wvkbd-mobintl ;;
+esac

@@ -1,0 +1,11 @@
+#!/bin/sh
+# Menu de energia com botões grandes.
+choice=$(printf '🔒  Bloquear\n💻  Terminal\n🌙  Suspender\n🔄  Reiniciar\n⏻  Desligar\n' | \
+    wofi --dmenu --hide-search --prompt "" --width 420 --height 430 --cache-file /dev/null)
+case "$choice" in
+    *Bloquear*)  exec /usr/local/bin/brisa-lock ;;
+    *Terminal*)  exec foot --app-id brisa-term ;;
+    *Suspender*) /usr/local/bin/brisa-lock & sleep 1; exec loginctl suspend ;;
+    *Reiniciar*) exec loginctl reboot ;;
+    *Desligar*)  exec loginctl poweroff ;;
+esac

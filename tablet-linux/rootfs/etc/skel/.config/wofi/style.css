@@ -1,0 +1,12 @@
+/* Menus (energia, brilho) com botões grandes para toque. */
+window {
+  background: rgba(15, 23, 42, 0.95);
+  border-radius: 22px;
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  font-family: "Inter", sans-serif;
+  font-size: 22px;
+}
+#input { margin: 12px; padding: 10px; border-radius: 14px; background: #1e293b; color: #e2e8f0; border: none; }
+#entry { padding: 18px 24px; border-radius: 16px; margin: 4px 12px; color: #e2e8f0; }
+#entry:selected { background: rgba(56, 189, 248, 0.25); }
+#text { color: #e2e8f0; }

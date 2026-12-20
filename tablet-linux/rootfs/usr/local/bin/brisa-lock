@@ -1,0 +1,8 @@
+#!/bin/sh
+# Bloqueio de tela: senha/PIN no swaylock + digital em paralelo (se houver leitor suportado).
+pgrep -x swaylock >/dev/null && exit 0
+/usr/local/bin/brisa-fingerprint-unlock &
+swaylock -f -c 0f172a --inside-color 1e293bcc --ring-color 38bdf8 \
+    --key-hl-color 4ade80 --text-color e2e8f0 --indicator-radius 120 \
+    --indicator-thickness 12 --font Inter --show-failed-attempts
+# swaylock -f volta logo (daemoniza); o helper encerra sozinho quando a tela destrava.
