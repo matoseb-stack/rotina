@@ -1,0 +1,83 @@
+# Brisa OS — sessão sway para o notebook Samsung Flash F30.
+# O "desktop" é o próprio navegador: cada janela ocupa a tela inteira.
+
+set $mod Mod4
+set $browser /usr/local/bin/brisa-browser
+
+# ---------- Aparência ----------
+font pango:Inter 11
+default_border none
+default_floating_border none
+gaps inner 0
+gaps outer 0
+titlebar_padding 1
+hide_edge_borders --i3 both
+focus_follows_mouse no
+
+output * bg /usr/share/brisa/wallpaper/brisa.svg fill #0f172a
+# Tela de 13,3" Full HD: 1.25 deixa textos confortáveis. Use 1 (menor) ou 1.5 (maior).
+output * scale 1.25
+
+# Esconde o cursor enquanto você digita.
+seat * hide_cursor 3000
+seat * hide_cursor when-typing enable
+
+# ---------- Teclado e touchpad ----------
+input type:keyboard {
+    xkb_layout br
+    xkb_variant abnt2
+    repeat_delay 300
+    repeat_rate 35
+}
+input type:touchpad {
+    tap enabled
+    natural_scroll enabled
+    dwt enabled
+    middle_emulation enabled
+    pointer_accel 0.2
+}
+
+# Gestos de 3 dedos no touchpad (2 dedos para os lados = voltar/avançar no Firefox).
+bindgesture swipe:3:left  workspace next_on_output
+bindgesture swipe:3:right workspace prev_on_output
+bindgesture swipe:3:up    exec /usr/local/bin/brisa-browser --new-tab
+bindgesture swipe:3:down  exec /usr/local/bin/brisa-power
+
+# ---------- Layout ----------
+workspace_layout tabbed
+for_window [app_id="brisa-term"] floating enable, resize set 80 ppt 70 ppt, move position center
+for_window [app_id="nm-connection-editor"] floating enable
+for_window [app_id="pavucontrol"] floating enable
+
+# ---------- Barra ----------
+bar {
+    swaybar_command waybar
+}
+
+# ---------- Atalhos ----------
+# Super = tecla Windows
+bindsym $mod+Return exec $browser
+bindsym $mod+h exec $browser --home
+bindsym $mod+t exec foot --app-id brisa-term
+bindsym $mod+q kill
+bindsym $mod+l exec /usr/local/bin/brisa-lock
+bindsym $mod+Escape exec /usr/local/bin/brisa-power
+bindsym $mod+Tab workspace next_on_output
+bindsym Print exec grim ~/captura-$(date +%Y%m%d-%H%M%S).png
+
+# Teclas de função (Fn + F...)
+bindsym --locked XF86AudioRaiseVolume exec wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+
+bindsym --locked XF86AudioLowerVolume exec wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%-
+bindsym --locked XF86AudioMute        exec wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle
+bindsym --locked XF86MonBrightnessUp   exec brightnessctl set 5%+
+bindsym --locked XF86MonBrightnessDown exec brightnessctl set 5%-
+bindsym --locked XF86PowerOff exec /usr/local/bin/brisa-power
+
+# Fechar a tampa: bloqueia (a suspensão é feita pelo systemd-logind).
+bindswitch --reload --locked lid:on exec /usr/local/bin/brisa-lock
+
+# ---------- Autostart ----------
+exec /usr/local/bin/brisa-idle
+exec nm-applet --indicator
+exec $browser --home
+exec sh -c '. /etc/brisa/brisa.conf; [ "${LOCK_ON_START:-on}" = on ] && /usr/local/bin/brisa-lock'

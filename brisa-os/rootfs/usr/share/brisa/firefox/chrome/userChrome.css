@@ -1,0 +1,14 @@
+/* Brisa OS — interface do Firefox limpa e confortável no notebook. */
+
+:root {
+  --tab-min-height: 38px !important;
+  --tab-border-radius: 10px !important;
+}
+
+#urlbar-background { border-radius: 12px !important; }
+#urlbar { font-size: 15px !important; }
+.tabbrowser-tab { font-size: 14px !important; }
+
+/* Esconde o que não ajuda num sistema só-navegador */
+#firefox-view-button,
+.titlebar-spacer { display: none !important; }
