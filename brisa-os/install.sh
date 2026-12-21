@@ -138,7 +138,9 @@ fi
 say "Ativando serviços..."
 systemctl enable NetworkManager lightdm zramswap tlp >/dev/null 2>&1 || true
 systemctl set-default graphical.target >/dev/null
-for s in cups cups-browsed ModemManager bluetooth avahi-daemon packagekit apt-daily.timer apt-daily-upgrade.timer man-db.timer; do
+# Desliga serviços e tarefas que não são usados e que gastam memória ou escrevem no eMMC.
+for s in cups cups-browsed ModemManager bluetooth avahi-daemon packagekit apt-daily.timer apt-daily-upgrade.timer man-db.timer \
+         e2scrub_all.timer e2scrub_reap.service dpkg-db-backup.timer systemd-pstore.service; do
     systemctl disable "$s" >/dev/null 2>&1 || true
 done
 
