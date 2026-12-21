@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Brisa — dock
-Exec=plank
+Name=Brisa — aplicar preferências
+Exec=/usr/local/bin/brisa-aplicar
 NoDisplay=true
 X-XFCE-Autostart-Override=true

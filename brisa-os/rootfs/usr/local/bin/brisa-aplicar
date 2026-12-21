@@ -1,0 +1,48 @@
+#!/bin/sh
+# Aplica as preferências de ~/.config/brisa/tema.conf. Roda a cada login e
+# quando você muda algo em brisa-personalizar.
+CONF="$HOME/.config/brisa/tema.conf"
+[ -f "$CONF" ] || exit 0
+. "$CONF"
+sleep 3
+
+# Papel de parede
+if [ -n "${WALLPAPER:-}" ] && [ -f "$WALLPAPER" ]; then
+    for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
+        xfconf-query -c xfce4-desktop -p "$p" -s "$WALLPAPER"
+    done
+    xfdesktop --reload >/dev/null 2>&1 || true
+fi
+
+# Cursor do mouse
+if [ -n "${CURSOR:-}" ]; then
+    xfconf-query -c xsettings -p /Gtk/CursorThemeName -n -t string -s "$CURSOR"
+    xfconf-query -c xsettings -p /Gtk/CursorThemeSize -n -t int -s "${CURSOR_SIZE:-24}"
+    gsettings set org.gnome.desktop.interface cursor-theme "$CURSOR" 2>/dev/null || true
+fi
+
+# Barra inferior: escondida; aparece ao encostar o mouse na borda de baixo
+if [ "${BARRA_AUTOHIDE:-on}" = on ]; then
+    MODO=2
+else
+    MODO=0
+fi
+xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior -n -t int -s "$MODO"
+xfconf-query -c xfce4-panel -p /panels/panel-1/show-delay -n -t int -s 150
+xfconf-query -c xfce4-panel -p /panels/panel-1/hide-delay -n -t int -s 300
+xfce4-panel -r >/dev/null 2>&1 || true
+
+# Dock (Plank): também some sozinho quando a barra estiver escondida
+if [ "$MODO" = 2 ] && command -v dconf >/dev/null; then
+    dconf write /net/launchpad/plank/docks/dock1/hide-mode 2
+else
+    dconf write /net/launchpad/plank/docks/dock1/hide-mode 0 2>/dev/null || true
+fi
+pgrep -x plank >/dev/null || (plank >/dev/null 2>&1 &)
+
+# Efeitos de vidro: desligados economizam memória e processador
+if [ "${EFEITOS:-on}" = on ]; then
+    pgrep -x picom >/dev/null || (picom --config "$HOME/.config/picom/picom.conf" -b >/dev/null 2>&1 &)
+else
+    pkill -x picom 2>/dev/null || true
+fi

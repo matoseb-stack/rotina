@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=Personalizar o Brisa
+Comment=Papel de parede, cursor, barra e efeitos
+Exec=/usr/local/bin/brisa-personalizar
+Icon=preferences-desktop-theme
+Categories=Settings;DesktopSettings;
