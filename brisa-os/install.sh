@@ -43,7 +43,7 @@ PKGS="xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xdg-user-d
   fonts-inter fonts-noto-core fonts-noto-mono fonts-noto-color-emoji locales zram-tools
   intel-microcode intel-media-va-driver firmware-iwlwifi firmware-sof-signed
   firmware-misc-nonfree firmware-realtek tlp
-  zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw libfuse2t64
+  zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw libfuse2t64 flatpak synaptic
   plymouth plymouth-label"
 
 say "Instalando pacotes (sem 'recommends', para economizar espaço). Isso demora alguns minutos..."
@@ -86,6 +86,14 @@ if [ -f /etc/initramfs-tools/modules ] && ! grep -q '^i915' /etc/initramfs-tools
 fi
 if command -v plymouth-set-default-theme >/dev/null; then
     plymouth-set-default-theme -R brisa >/dev/null 2>&1 || warn "não consegui ativar o tema de boot"
+fi
+
+# ---------------------------------------------------------------- programas AppImage
+# Gear Lever: abre AppImages com dois cliques e cria o atalho no menu sozinho.
+say "Instalando o Gear Lever (para abrir programas .AppImage)..."
+if command -v flatpak >/dev/null 2>&1; then
+    flatpak remote-add --if-not-exists flathub https://dl.flathub.org/repo/flathub.flatpakrepo >/dev/null 2>&1 || warn "não consegui adicionar a loja Flathub (precisa de internet)"
+    flatpak install -y --noninteractive flathub it.mijorus.gearlever >/dev/null 2>&1 || warn "não consegui instalar o Gear Lever"
 fi
 
 # ---------------------------------------------------------------- usuários
