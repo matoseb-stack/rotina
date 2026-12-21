@@ -1,8 +1,8 @@
 #!/bin/sh
-# Roda no login (só faz algo na primeira vez): atalhos estilo Windows e papel de parede.
+# Roda no login (só faz algo na primeira vez): dock, atalhos e papel de parede.
 MARK="$HOME/.config/brisa/primeiro-login-ok"
 [ -f "$MARK" ] && exit 0
-sleep 4   # espera o xfdesktop registrar as telas
+sleep 4
 
 # Papel de parede em todas as telas detectadas
 for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/last-image$'); do
@@ -12,21 +12,31 @@ for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/image-style$');
     xfconf-query -c xfce4-desktop -p "$p" -s 5
 done
 
-# Atalhos do Windows (somados aos atalhos padrão do Xfce)
+# Dock inferior, estilo macOS: transparente, com zoom ao passar o mouse
+if command -v dconf >/dev/null; then
+    D=/net/launchpad/plank/docks/dock1
+    dconf write $D/theme "'Transparent'"
+    dconf write $D/icon-size 48
+    dconf write $D/zoom-enabled true
+    dconf write $D/zoom-percent 150
+    dconf write $D/hide-mode 0
+    dconf write $D/launchers "['file:///usr/share/applications/firefox-esr.desktop', 'file:///usr/share/applications/thunar.desktop', 'file:///usr/share/applications/xfce4-terminal.desktop', 'file:///usr/share/applications/xfce4-settings-manager.desktop']"
+fi
+
+# Atalhos do Windows (somados aos padrões do Xfce)
 add() { xfconf-query -c xfce4-keyboard-shortcuts -p "$1" -n -t string -s "$2"; }
-add '/commands/custom/Super_L'                  'xfce4-popup-whiskermenu'
-add '/commands/custom/<Super>e'                 'thunar'
-add '/commands/custom/<Super>l'                 'xflock4'
-add '/commands/custom/<Super>i'                 'xfce4-settings-manager'
-add '/commands/custom/<Primary><Shift>Escape'   'xfce4-taskmanager'
-add '/commands/custom/Print'                    'xfce4-screenshooter'
-add '/commands/custom/<Super><Shift>s'          'xfce4-screenshooter -r'
-add '/xfwm4/custom/<Super>d'                    'show_desktop_key'
-add '/xfwm4/custom/<Super>Up'                   'maximize_window_key'
-add '/xfwm4/custom/<Super>Down'                 'hide_window_key'
-add '/xfwm4/custom/<Super>Left'                 'tile_left_key'
-add '/xfwm4/custom/<Super>Right'                'tile_right_key'
+add '/commands/custom/<Super>e'               'thunar'
+add '/commands/custom/<Super>l'               'xflock4'
+add '/commands/custom/<Super>i'               'xfce4-settings-manager'
+add '/commands/custom/<Primary><Shift>Escape' 'xfce4-taskmanager'
+add '/commands/custom/Print'                  'xfce4-screenshooter'
+add '/commands/custom/<Super><Shift>s'        'xfce4-screenshooter -r'
+add '/xfwm4/custom/<Super>d'                  'show_desktop_key'
+add '/xfwm4/custom/<Super>Up'                 'maximize_window_key'
+add '/xfwm4/custom/<Super>Down'               'hide_window_key'
+add '/xfwm4/custom/<Super>Left'               'tile_left_key'
+add '/xfwm4/custom/<Super>Right'              'tile_right_key'
 
 mkdir -p "$(dirname "$MARK")" && touch "$MARK"
 notify-send -i /usr/share/brisa/logo.svg "Bem-vindo ao Brisa" \
-    "Tecla Windows abre o menu. Firefox e Arquivos estão fixados na barra."
+    "Dock embaixo, janelas de vidro e Firefox com envio de abas."

@@ -3,18 +3,20 @@
   <property name="general" type="empty">
     <property name="theme" type="string" value="Materia-light-compact"/>
     <property name="title_font" type="string" value="Inter Semi-Bold 10"/>
-    <property name="title_alignment" type="string" value="left"/>
+    <property name="title_alignment" type="string" value="center"/>
     <!-- Botões como no Windows: ícone à esquerda; minimizar, maximizar, fechar à direita -->
-    <property name="button_layout" type="string" value="O|HMC"/>
+    <property name="button_layout" type="string" value="CHM|"/>
     <property name="workspace_count" type="int" value="1"/>
-    <property name="use_compositing" type="bool" value="true"/>
-    <property name="show_frame_shadow" type="bool" value="true"/>
-    <property name="show_popup_shadow" type="bool" value="true"/>
+    <property name="use_compositing" type="bool" value="false"/>
+    <property name="show_frame_shadow" type="bool" value="false"/>
+    <property name="show_popup_shadow" type="bool" value="false"/>
     <property name="tile_on_move" type="bool" value="true"/>
     <property name="snap_to_border" type="bool" value="true"/>
     <property name="wrap_windows" type="bool" value="false"/>
     <property name="placement_ratio" type="int" value="100"/>
     <property name="placement_mode" type="string" value="center"/>
     <property name="cycle_preview" type="bool" value="true"/>
+    <property name="double_click_action" type="string" value="maximize"/>
+    <property name="easy_click" type="string" value="Super"/>
   </property>
 </channel>

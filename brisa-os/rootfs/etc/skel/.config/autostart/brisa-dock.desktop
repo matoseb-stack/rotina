@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Brisa — dock
+Exec=plank
+NoDisplay=true
+X-XFCE-Autostart-Override=true

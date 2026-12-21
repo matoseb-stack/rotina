@@ -9,3 +9,6 @@ pref("gfx.webrender.all", true);
 pref("apz.gtk.kinetic_scroll.enabled", true);
 pref("widget.disable-swipe-tracker", false);
 pref("browser.shell.checkDefaultBrowser", false);
+// Compartilhar abas: "Enviar abas" entre computadores e celular via Firefox Sync.
+pref("identity.fxaccounts.enabled", true);
+pref("services.sync.engine.tabs", true);

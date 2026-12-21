@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Brisa — efeitos visuais
+Exec=picom --config %h/.config/picom/picom.conf -b
+NoDisplay=true
+X-XFCE-Autostart-Override=true
