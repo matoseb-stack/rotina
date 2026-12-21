@@ -2,7 +2,12 @@
 # Aplica as preferências de ~/.config/brisa/tema.conf. Roda a cada login e
 # quando você muda algo em brisa-personalizar.
 CONF="$HOME/.config/brisa/tema.conf"
-[ -f "$CONF" ] || exit 0
+mkdir -p "$(dirname "$CONF")"
+[ -f "$CONF" ] || printf '%s\n' \
+    'WALLPAPER=/usr/share/brisa/wallpaper/brisa.jpg' \
+    'CURSOR=Adwaita' 'CURSOR_SIZE=24' \
+    'BARRA_AUTOHIDE=on' 'EFEITOS=on' > "$CONF"
+# shellcheck disable=SC1090
 . "$CONF"
 sleep 3
 
