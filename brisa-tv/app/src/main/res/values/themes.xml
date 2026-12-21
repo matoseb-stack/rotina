@@ -1,0 +1,7 @@
+<resources>
+    <style name="BrisaTV" parent="android:Theme.Material.NoActionBar">
+        <item name="android:windowFullscreen">true</item>
+        <item name="android:windowBackground">@drawable/fundo</item>
+        <item name="android:colorAccent">#F2B66D</item>
+    </style>
+</resources>
