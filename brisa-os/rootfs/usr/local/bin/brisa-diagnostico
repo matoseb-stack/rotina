@@ -28,3 +28,9 @@ fi
 
 echo "Memória:"
 free -h | sed 's/^/    /'
+
+echo
+echo "Programas que mais usam memória:"
+ps -eo rss,comm --sort=-rss | head -n 6 | awk 'NR==1{print "    MB   Programa"} NR>1{printf "    %4d  %s\n", $1/1024, $2}'
+echo "Swap comprimida (zram):"
+zramctl 2>/dev/null | sed 's/^/    /' || true

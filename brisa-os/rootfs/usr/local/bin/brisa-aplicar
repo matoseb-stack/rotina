@@ -6,7 +6,7 @@ mkdir -p "$(dirname "$CONF")"
 [ -f "$CONF" ] || printf '%s\n' \
     'WALLPAPER=/usr/share/brisa/wallpaper/brisa.jpg' \
     'CURSOR=Adwaita' 'CURSOR_SIZE=24' \
-    'BARRA_AUTOHIDE=on' 'EFEITOS=on' > "$CONF"
+    'BARRA_AUTOHIDE=on' > "$CONF"
 # shellcheck disable=SC1090
 . "$CONF"
 sleep 3
@@ -37,17 +37,6 @@ xfconf-query -c xfce4-panel -p /panels/panel-1/show-delay -n -t int -s 150
 xfconf-query -c xfce4-panel -p /panels/panel-1/hide-delay -n -t int -s 300
 xfce4-panel -r >/dev/null 2>&1 || true
 
-# Dock (Plank): também some sozinho quando a barra estiver escondida
-if [ "$MODO" = 2 ] && command -v dconf >/dev/null; then
-    dconf write /net/launchpad/plank/docks/dock1/hide-mode 2
-else
-    dconf write /net/launchpad/plank/docks/dock1/hide-mode 0 2>/dev/null || true
-fi
-pgrep -x plank >/dev/null || (plank >/dev/null 2>&1 &)
-
-# Efeitos de vidro: desligados economizam memória e processador
-if [ "${EFEITOS:-on}" = on ]; then
-    pgrep -x picom >/dev/null || (picom --config "$HOME/.config/picom/picom.conf" -b >/dev/null 2>&1 &)
-else
-    pkill -x picom 2>/dev/null || true
-fi
+# Sem efeitos de vidro: o compositor fica desligado para poupar memória e processador
+pkill -x picom 2>/dev/null || true
+xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false

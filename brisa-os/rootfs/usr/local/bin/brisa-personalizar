@@ -1,23 +1,23 @@
 #!/bin/sh
-# Personalização do Brisa: papel de parede, cursor, barra e efeitos.
+# Personalização do Brisa: papel de parede, cursor e barra.
 CONF="$HOME/.config/brisa/tema.conf"
 mkdir -p "$(dirname "$CONF")"
 [ -f "$CONF" ] || printf '%s\n' \
     'WALLPAPER=/usr/share/brisa/wallpaper/brisa.jpg' \
     'CURSOR=Adwaita' 'CURSOR_SIZE=24' \
-    'BARRA_AUTOHIDE=on' 'EFEITOS=on' > "$CONF"
+    'BARRA_AUTOHIDE=on' > "$CONF"
+# shellcheck disable=SC1090
 . "$CONF"
 
 troca() { sed -i "s|^$1=.*|$1=$2|" "$CONF"; }
 
 escolha=$(zenity --list --title="Personalizar o Brisa" \
     --text="Escolha o que deseja mudar. As alterações valem na hora." \
-    --column="Opção" --column="Atual" --width=560 --height=380 \
+    --column="Opção" --column="Atual" --width=560 --height=340 \
     "Papel de parede" "$(basename "$WALLPAPER")" \
     "Cursor do mouse" "$CURSOR" \
     "Tamanho do cursor" "$CURSOR_SIZE" \
-    "Barra inferior escondida" "$BARRA_AUTOHIDE" \
-    "Efeitos de vidro" "$EFEITOS") || exit 0
+    "Barra inferior escondida" "$BARRA_AUTOHIDE") || exit 0
 
 case "$escolha" in
     "Papel de parede")
@@ -27,6 +27,7 @@ case "$escolha" in
         troca WALLPAPER "$f" ;;
     "Cursor do mouse")
         lista=$(for t in /usr/share/icons/*; do [ -d "$t/cursors" ] && basename "$t"; done)
+        # shellcheck disable=SC2086
         c=$(zenity --list --title="Cursor do mouse" --column="Tema" $lista --height=360) || exit 0
         troca CURSOR "$c" ;;
     "Tamanho do cursor")
@@ -36,8 +37,5 @@ case "$escolha" in
     "Barra inferior escondida")
         if zenity --question --text="Esconder a barra inferior sozinha?
 (Ela aparece ao encostar o mouse na borda de baixo.)"; then troca BARRA_AUTOHIDE on; else troca BARRA_AUTOHIDE off; fi ;;
-    "Efeitos de vidro")
-        if zenity --question --text="Ligar os efeitos de vidro e transparência?
-Desligado, o computador usa menos memória RAM e processador."; then troca EFEITOS on; else troca EFEITOS off; fi ;;
 esac
 /usr/local/bin/brisa-aplicar &

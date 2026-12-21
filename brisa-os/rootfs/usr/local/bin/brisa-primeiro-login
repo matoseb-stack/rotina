@@ -12,17 +12,6 @@ for p in $(xfconf-query -c xfce4-desktop -l 2>/dev/null | grep '/image-style$');
     xfconf-query -c xfce4-desktop -p "$p" -s 5
 done
 
-# Dock inferior, estilo macOS: transparente, com zoom ao passar o mouse
-if command -v dconf >/dev/null; then
-    D=/net/launchpad/plank/docks/dock1
-    dconf write $D/theme "'Transparent'"
-    dconf write $D/icon-size 48
-    dconf write $D/zoom-enabled true
-    dconf write $D/zoom-percent 150
-    dconf write $D/hide-mode 0
-    dconf write $D/launchers "['file:///usr/share/applications/firefox-esr.desktop', 'file:///usr/share/applications/thunar.desktop', 'file:///usr/share/applications/xfce4-terminal.desktop', 'file:///usr/share/applications/xfce4-settings-manager.desktop']"
-fi
-
 # Atalhos do Windows (somados aos padrões do Xfce)
 add() { xfconf-query -c xfce4-keyboard-shortcuts -p "$1" -n -t string -s "$2"; }
 add '/commands/custom/<Super>e'               'thunar'
