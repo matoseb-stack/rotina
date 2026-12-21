@@ -3,6 +3,16 @@
 A versão mais nova fica no topo. As imagens da tela inicial, de Ajustes e de Novidades são geradas pelo próprio
 app durante os testes, com dados de exemplo. Os streamings instalados mostram a arte oficial deles no aparelho.
 
+## Versão 1.3 (21 de dezembro de 2026)
+
+Arquivo: [`pendrive/BrisaTV-1.3.apk`](pendrive/BrisaTV-1.3.apk)
+
+- Tela inicial só com YouTube e Nuvio, em cartões grandes.
+- YouTube sem app: oferece instalar ou abrir pelo site. Sem Play Store, abre direto o site.
+- Os outros streamings ficam em Baixar apps e só entram na tela inicial depois de instalados.
+
+![Tela inicial](docs/v1.3/inicio.png)
+
 ## Versão 1.2 (21 de dezembro de 2026)
 
 Arquivo: [`pendrive/BrisaTV-1.2.apk`](pendrive/BrisaTV-1.2.apk)

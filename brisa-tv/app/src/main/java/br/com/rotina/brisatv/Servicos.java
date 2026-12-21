@@ -31,14 +31,15 @@ final class Servicos {
         }
     }
 
-    /** O cartão grande. Fica fixo: não dá para mover nem esconder. */
-    static final Servico YOUTUBE = new Servico("youtube", "YouTube", R.drawable.logo_youtube, 0xFF0F0F0F,
+    /** Um dos dois cartões grandes, com o Nuvio. Ficam fixos: não dá para mover nem esconder. */
+    static final Servico YOUTUBE = new Servico("youtube", "YouTube", "Vídeos, com app próprio para TV", R.drawable.logo_youtube, 0xFF0F0F0F,
             "https://www.youtube.com/tv", "com.google.android.youtube.tv", "com.google.android.youtube");
 
     /** com.nuvio.app é a versão da Play Store; com.nuvio.tv, a do GitHub oficial. */
     static final Servico NUVIO = new Servico("nuvio", "Nuvio", "Organiza filmes e séries das fontes que você adicionar",
             R.drawable.logo_nuvio, 0xFF0D101E, null, "com.nuvio.app", "com.nuvio.tv");
 
+    /** Só aparecem na tela inicial depois de instalados. */
     static final List<Servico> TODOS = Arrays.asList(
             new Servico("prime", "Prime Video", R.drawable.logo_prime, 0xFF0779FF, "https://www.primevideo.com",
                     "com.amazon.amazonvideo.livingroom", "com.amazon.avod.thirdpartyclient"),
@@ -46,7 +47,6 @@ final class Servicos {
                     "com.disney.disneyplus"),
             new Servico("netflix", "Netflix", R.drawable.logo_netflix, 0xFFFFFFFF, "https://www.netflix.com/browse",
                     "com.netflix.ninja", "com.netflix.mediaclient"),
-            NUVIO,
             new Servico("globoplay", "Globoplay", R.drawable.logo_globoplay, 0xFFE8001C,
                     "https://globoplay.globo.com", "com.globo.globotv"),
             new Servico("hbo", "HBO Max", R.drawable.logo_hbo, 0xFF0A0D18, "https://www.hbomax.com/br/pt",

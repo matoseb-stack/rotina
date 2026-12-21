@@ -18,6 +18,7 @@ import org.json.JSONException;
 import java.io.IOException;
 import java.text.SimpleDateFormat;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Date;
 import java.util.List;
 import java.util.Locale;
@@ -27,8 +28,6 @@ import java.util.concurrent.Executors;
 /** Tela inicial: relógio, tempo, streamings e atalhos. */
 public class MainActivity extends Activity {
     private static final Locale BR = new Locale("pt", "BR");
-    /** Altura de cada linha de logotipos, em dp. */
-    private static final int ALTURA = 118;
     private static final long HORA = 3_600_000L;
     private static final long ATUALIZA_A_CADA = HORA / 2;
 
@@ -58,19 +57,21 @@ public class MainActivity extends Activity {
         LinearLayout tela = Ui.coluna(this);
         tela.addView(cabecalho());
         servicos = new LinearLayout(this);
+        servicos.setOrientation(LinearLayout.VERTICAL);
         servicos.setClipChildren(false);
         tela.addView(servicos);
 
         List<View> atalhos = new ArrayList<>();
-        atalhos.add(atalho("Investimentos", () -> SiteActivity.abrir(this, Dados.PAINEL)));
+        atalhos.add(atalho("Baixar apps", () -> startActivity(new Intent(this, BaixarActivity.class))));
         atalhos.add(atalho("Pendrive", this::abrirVlc));
         atalhos.add(atalho("Todos os apps", () -> startActivity(new Intent(this, AppsActivity.class))));
+        atalhos.add(atalho("Investimentos", () -> SiteActivity.abrir(this, Dados.PAINEL)));
         atalhos.add(atalho("Ajustes", () -> startActivity(new Intent(this, AjustesActivity.class))));
         LinearLayout barra = new LinearLayout(this);
         barra.setOrientation(LinearLayout.VERTICAL);
         barra.setClipChildren(false);
         barra.setPadding(0, Ui.dp(this, 12), 0, 0);
-        Ui.grade(barra, atalhos, 4, 56);
+        Ui.grade(barra, atalhos, 5, 56);
         tela.addView(barra);
 
         ScrollView rolagem = new ScrollView(this);
@@ -152,18 +153,12 @@ public class MainActivity extends Activity {
     private void montarServicos(String focar) {
         View youtube = cartao(Servicos.YOUTUBE, false);
         List<View> outros = new ArrayList<>();
-        for (Servicos.Servico s : prefs.visiveis()) outros.add(cartao(s, true));
-        outros.add(baixar());
-
+        for (Servicos.Servico s : prefs.visiveis()) {
+            if (Apps.instalado(getPackageManager(), s) != null) outros.add(cartao(s, true));
+        }
         servicos.removeAllViews();
-        servicos.addView(youtube, new LinearLayout.LayoutParams(0, Ui.dp(this, 2 * ALTURA + 12), 2));
-        LinearLayout grade = new LinearLayout(this);
-        grade.setOrientation(LinearLayout.VERTICAL);
-        grade.setClipChildren(false);
-        Ui.grade(grade, outros, 5, ALTURA);
-        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 5);
-        lp.leftMargin = Ui.dp(this, 12);
-        servicos.addView(grade, lp);
+        Ui.grade(servicos, Arrays.asList(youtube, cartao(Servicos.NUVIO, false)), 2, outros.isEmpty() ? 250 : 170);
+        Ui.grade(servicos, outros, 6, 84);
 
         View alvo = focar == null ? null : servicos.findViewWithTag(focar);
         if (alvo == null && getWindow().getCurrentFocus() == null) alvo = youtube;
@@ -181,19 +176,9 @@ public class MainActivity extends Activity {
         return v;
     }
 
-    /** O "+" no fim da grade. */
-    private View baixar() {
-        TextView t = Ui.texto(this, "+", 44, Ui.CLARO);
-        t.setGravity(Gravity.CENTER);
-        t.setContentDescription("Baixar apps");
-        t.setTag("baixar");
-        Ui.focavel(t, Ui.CARTAO, () -> startActivity(new Intent(this, BaixarActivity.class)));
-        return t;
-    }
-
     private void abrir(Servicos.Servico s) {
         String pacote = Apps.instalado(getPackageManager(), s);
-        if (prefs.peloSite(s.id) || pacote == null && s == Servicos.YOUTUBE) {
+        if (prefs.peloSite(s.id) || pacote == null && s.site != null && !Apps.temLoja(getPackageManager())) {
             SiteActivity.abrir(this, s.site);
         } else if (pacote != null) {
             Apps.abrir(this, pacote);
@@ -231,7 +216,7 @@ public class MainActivity extends Activity {
             nomes.add("Corrigir o app (limpar dados ou atualizar)");
             acoes.add(() -> Apps.abrirDetalhes(this, pacote));
         }
-        if (s != Servicos.YOUTUBE) {
+        if (s != Servicos.YOUTUBE && s != Servicos.NUVIO) {
             nomes.add("Mover para o começo");
             acoes.add(() -> {
                 prefs.moverParaInicio(s.id);

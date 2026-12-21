@@ -9,10 +9,15 @@ import android.text.InputType;
 import android.widget.EditText;
 import android.widget.LinearLayout;
 
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+
 /** Busca e instalação de outros apps: Play Store primeiro, link direto como alternativa. */
 public class BaixarActivity extends Activity {
     /** Apps com versão para TV na Play Store. */
     static final Servicos.Servico[] SUGESTOES = {
+            Servicos.YOUTUBE,
             Servicos.NUVIO,
             Servicos.VLC,
             app("Kodi", "Central de filmes, músicas e fotos guardados em casa", "org.xbmc.kodi"),
@@ -39,9 +44,12 @@ public class BaixarActivity extends Activity {
         col.addView(Ui.opcao(this, "Instalar por link", "Para um APK que não está na loja. Use só o site oficial do app",
                 () -> perguntar("Link do APK", "https://", "https://",
                         InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_VARIATION_URI, this::porLink)));
-        for (Servicos.Servico s : SUGESTOES) {
+        List<Servicos.Servico> lista = new ArrayList<>(Arrays.asList(SUGESTOES));
+        lista.addAll(2, Servicos.TODOS); // Streamings logo depois do YouTube e do Nuvio.
+        for (Servicos.Servico s : lista) {
             String pacote = Apps.instalado(getPackageManager(), s);
-            col.addView(Ui.opcao(this, s.nome + (pacote == null ? "" : "  ✓ instalado"), s.descricao, () -> {
+            col.addView(Ui.opcao(this, s.nome + (pacote == null ? "" : "  ✓ instalado"),
+                    s.descricao == null ? "Streaming" : s.descricao, () -> {
                 if (pacote == null) Apps.abrirLoja(this, s);
                 else Apps.abrir(this, pacote);
             }));

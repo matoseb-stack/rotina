@@ -16,9 +16,9 @@ Uma TV sem Android não instala este app: o USB dela só lê fotos, vídeos e m�
 
 ## Instalar pelo pendrive
 
-1. Copie `pendrive/BrisaTV-1.2.apk` para o pendrive (formato FAT32 ou exFAT).
+1. Copie `pendrive/BrisaTV-1.3.apk` para o pendrive (formato FAT32 ou exFAT).
 2. No aparelho, instale um gerenciador de arquivos pela Play Store, como o *File Commander* ou o *X-plore*.
-3. Coloque o pendrive, abra o gerenciador e escolha o arquivo `BrisaTV-1.2.apk`.
+3. Coloque o pendrive, abra o gerenciador e escolha o arquivo `BrisaTV-1.3.apk`.
 4. Se aparecer o aviso de fontes desconhecidas, permita para o gerenciador e volte.
 5. Escolha **Instalar** e depois **Abrir**.
 

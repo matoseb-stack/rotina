@@ -106,31 +106,44 @@ public class TelasTest {
         return shadowOf(a).getNextStartedActivity().getStringExtra("url");
     }
 
+    private void comLoja() {
+        ComponentName n = new ComponentName("com.android.vending", "com.android.vending.Main");
+        ShadowPackageManager pm = shadowOf(c.getPackageManager());
+        pm.addActivityIfNotPresent(n);
+        IntentFilter f = new IntentFilter(Intent.ACTION_VIEW);
+        f.addCategory(Intent.CATEGORY_DEFAULT);
+        f.addDataScheme("market");
+        pm.addIntentFilterForActivity(n, f);
+    }
+
     @Test
-    public void inicioAbreAppInstaladoELojaOuSiteParaOQueFalta() throws Exception {
-        for (String p : new String[]{"com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom",
-                "com.netflix.ninja", "com.globo.globotv"}) instalar(p);
+    public void inicioSoComYoutubeENuvio() throws Exception {
+        instalar("com.google.android.youtube.tv");
+        instalar("com.nuvio.app");
         MainActivity a = abrir(MainActivity.class);
         assertEquals("youtube", a.getWindow().getCurrentFocus().getTag());
         foto(a, "inicio.png");
+        assertNull(marcado(a, "prime"));
+        assertEquals("nuvio", a.getWindow().getCurrentFocus().focusSearch(View.FOCUS_RIGHT).getTag());
 
         marcado(a, "youtube").performClick();
         assertEquals("com.google.android.youtube.tv",
                 shadowOf(a).getNextStartedActivity().getComponent().getPackageName());
-        marcado(a, "disney").performClick();
-        escolher(0);
-        assertEquals("market://details?id=com.disney.disneyplus",
-                shadowOf(a).getNextStartedActivity().getDataString());
-        marcado(a, "disney").performClick();
-        escolher(1);
-        assertEquals("https://www.disneyplus.com/pt-br", proximoSite(a));
+        marcado(a, "nuvio").performClick();
+        assertEquals("com.nuvio.app", shadowOf(a).getNextStartedActivity().getComponent().getPackageName());
     }
 
     @Test
-    public void youtubeUsaSiteSemAppOuQuandoPedido() throws Exception {
+    public void youtubeSemAppOfereceInstalarOuSite() throws Exception {
         MainActivity a = abrir(MainActivity.class);
-        marcado(a, "youtube").performClick();
+        marcado(a, "youtube").performClick(); // sem Play Store: vai direto ao site
         assertEquals("https://www.youtube.com/tv", proximoSite(a));
+
+        comLoja();
+        marcado(a, "youtube").performClick();
+        escolher(0);
+        assertEquals("market://details?id=com.google.android.youtube.tv",
+                shadowOf(a).getNextStartedActivity().getDataString());
 
         instalar("com.google.android.youtube.tv");
         marcado(a, "youtube").performLongClick();
@@ -145,7 +158,8 @@ public class TelasTest {
     }
 
     @Test
-    public void controleAlcancaTodosOsCartoes() {
+    public void controleAlcancaTodosOsCartoes() throws Exception {
+        for (Servicos.Servico s : Servicos.TODOS.subList(0, 6)) instalar(s.pacotes[0]);
         MainActivity a = abrir(MainActivity.class);
         java.util.Set<Object> vistos = new java.util.HashSet<>();
         java.util.ArrayDeque<View> fila = new java.util.ArrayDeque<>();
@@ -164,11 +178,12 @@ public class TelasTest {
             assertTrue(pos[1] + v.getHeight() <= 1080 - 40); // dentro da margem segura
         }
         assertNotNull(ultimo);
-        assertEquals(1 + 9 + 1 + 4, vistos.size());
+        assertEquals(2 + 6 + 5, vistos.size());
     }
 
     @Test
-    public void moverEEsconder() {
+    public void moverEEsconder() throws Exception {
+        for (Servicos.Servico s : Servicos.TODOS) instalar(s.pacotes[0]);
         MainActivity a = abrir(MainActivity.class);
         marcado(a, "spotify").performLongClick();
         escolher(2);
@@ -178,12 +193,12 @@ public class TelasTest {
         marcado(a, "spotify").performLongClick();
         escolher(3);
         assertNull(marcado(a, "spotify"));
-        assertEquals(8, prefs.visiveis().size());
+        assertEquals(7, prefs.visiveis().size());
         assertEquals("youtube", a.getWindow().getCurrentFocus().getTag());
 
         prefs.restaurarServicos();
         assertEquals("prime", prefs.visiveis().get(0).id);
-        assertEquals(9, prefs.visiveis().size());
+        assertEquals(8, prefs.visiveis().size());
     }
 
     @Test
@@ -192,7 +207,7 @@ public class TelasTest {
         marcado(a, "nuvio").performClick();
         assertEquals("market://details?id=com.nuvio.app", shadowOf(a).getNextStartedActivity().getDataString());
         marcado(a, "nuvio").performLongClick();
-        assertEquals(3, menuAberto().getListView().getCount()); // sem opção de site
+        assertEquals(1, menuAberto().getListView().getCount()); // só instalar
         instalar("com.nuvio.tv");
         marcado(a, "nuvio").performClick();
         assertEquals("com.nuvio.tv", shadowOf(a).getNextStartedActivity().getComponent().getPackageName());
@@ -236,8 +251,8 @@ public class TelasTest {
         BaixarActivity a = abrir(BaixarActivity.class);
         foto(a, "baixar.png");
         ViewGroup col = (ViewGroup) a.getWindow().getCurrentFocus().getParent();
-        assertEquals(1 + 2 + BaixarActivity.SUGESTOES.length, col.getChildCount());
-        col.getChildAt(3).performClick();
+        assertEquals(1 + 2 + BaixarActivity.SUGESTOES.length + Servicos.TODOS.size(), col.getChildCount());
+        col.getChildAt(4).performClick();
         assertEquals("market://details?id=com.nuvio.app", shadowOf(a).getNextStartedActivity().getDataString());
         assertTrue(BaixarActivity.linkValido("https://nuvio.tv/app.apk"));
         assertFalse(BaixarActivity.linkValido("http://nuvio.tv/app.apk"));

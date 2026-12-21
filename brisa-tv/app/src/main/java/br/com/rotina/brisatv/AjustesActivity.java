@@ -41,7 +41,7 @@ public class AjustesActivity extends Activity {
                     montar(1);
                 }));
         col.addView(Ui.opcao(this, "Restaurar serviços",
-                "Traz de volta os escondidos e a ordem original", () -> {
+                "Traz de volta os instalados que você escondeu e a ordem original", () -> {
                     prefs.restaurarServicos();
                     Apps.aviso(this, "Serviços restaurados.");
                 }));

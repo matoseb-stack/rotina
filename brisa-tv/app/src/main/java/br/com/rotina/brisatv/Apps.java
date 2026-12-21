@@ -35,6 +35,10 @@ final class Apps {
         if (i == null || !iniciar(a, i)) aviso(a, "Não consegui abrir este app.");
     }
 
+    static boolean temLoja(PackageManager pm) {
+        return new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=x")).resolveActivity(pm) != null;
+    }
+
     static void abrirLoja(Activity a, Servicos.Servico s) {
         Intent loja = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + s.pacotes[0]));
         if (iniciar(a, loja)) return;
