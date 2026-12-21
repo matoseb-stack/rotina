@@ -1,0 +1,23 @@
+#!/bin/sh
+# Ajusta volume/brilho e mostra um indicador com barra no centro inferior da tela.
+# Uso: brisa-osd volume up|down|mute   |   brisa-osd brilho up|down
+case "$1 ${2:-}" in
+    "volume up")   wpctl set-mute @DEFAULT_AUDIO_SINK@ 0; wpctl set-volume -l 1.0 @DEFAULT_AUDIO_SINK@ 5%+ ;;
+    "volume down") wpctl set-volume @DEFAULT_AUDIO_SINK@ 5%- ;;
+    "volume mute") wpctl set-mute @DEFAULT_AUDIO_SINK@ toggle ;;
+    "brilho up")   brightnessctl -q set 5%+ ;;
+    "brilho down") # nunca deixa a tela totalmente preta (mínimo 5%)
+                   max=$(brightnessctl max); novo=$(( $(brightnessctl get) - max / 20 ))
+                   [ "$novo" -lt $(( max / 20 )) ] && novo=$(( max / 20 ))
+                   brightnessctl -q set "$novo" ;;
+esac
+if [ "$1" = volume ]; then
+    v=$(wpctl get-volume @DEFAULT_AUDIO_SINK@)
+    pct=$(echo "$v" | awk '{printf "%d", $2 * 100}')
+    case "$v" in *MUTED*) title="🔇  Sem som"; pct=0 ;; *) title="🔊  Volume  $pct%" ;; esac
+else
+    pct=$(( $(brightnessctl get) * 100 / $(brightnessctl max) ))
+    title="☀  Brilho  $pct%"
+fi
+notify-send -a brisa-osd -t 1200 -h string:x-canonical-private-synchronous:brisa-osd \
+    -h "int:value:$pct" "$title"

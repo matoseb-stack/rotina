@@ -1,13 +1,61 @@
-/* Brisa OS — interface do Firefox limpa e confortável no notebook. */
+/* Brisa OS — Firefox com as cores do sistema (azul-noite no escuro, gelo no claro). */
 
 :root {
   --tab-min-height: 38px !important;
   --tab-border-radius: 10px !important;
 }
 
-#urlbar-background { border-radius: 12px !important; }
-#urlbar { font-size: 15px !important; }
-.tabbrowser-tab { font-size: 14px !important; }
+@media (prefers-color-scheme: dark) {
+  :root {
+    --brisa-bg: #0b1220;
+    --brisa-bar: #0f172a;
+    --brisa-field: #1e293b;
+    --brisa-text: #e2e8f0;
+    --brisa-accent: #38bdf8;
+    --brisa-tab: #1e293b;
+  }
+}
+@media (prefers-color-scheme: light) {
+  :root {
+    --brisa-bg: #e2ebf6;
+    --brisa-bar: #eef4fb;
+    --brisa-field: #ffffff;
+    --brisa-text: #0f172a;
+    --brisa-accent: #0284c7;
+    --brisa-tab: #ffffff;
+  }
+}
+
+#navigator-toolbox,
+#TabsToolbar {
+  background: var(--brisa-bg) !important;
+  color: var(--brisa-text) !important;
+  border-bottom: none !important;
+}
+#nav-bar {
+  background: var(--brisa-bar) !important;
+  color: var(--brisa-text) !important;
+  border-top: none !important;
+  box-shadow: none !important;
+}
+.tab-background[selected],
+.tab-background:is([selected], [multiselected]) {
+  background: var(--brisa-tab) !important;
+  box-shadow: 0 1px 6px rgba(0, 0, 0, .18) !important;
+}
+.tabbrowser-tab { color: var(--brisa-text) !important; font-size: 14px !important; }
+
+#urlbar-background {
+  background: var(--brisa-field) !important;
+  border-radius: 12px !important;
+  border: 1px solid transparent !important;
+}
+#urlbar[focused] > #urlbar-background {
+  border-color: var(--brisa-accent) !important;
+  outline: none !important;
+}
+#urlbar { font-size: 15px !important; color: var(--brisa-text) !important; }
+:root { --focus-outline-color: var(--brisa-accent) !important; }
 
 /* Esconde o que não ajuda num sistema só-navegador */
 #firefox-view-button,

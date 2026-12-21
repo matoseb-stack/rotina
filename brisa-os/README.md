@@ -9,9 +9,27 @@ Por que fica mais leve que o Windows: um Debian com sway costuma usar em torno d
 400–500 MB de RAM parado (o Windows passa de 2 GB) e poucos GB de armazenamento,
 sobrando quase tudo para o Firefox. (Estimativas; confira no seu aparelho com `brisa-diagnostico`.)
 
-| Tema escuro | Tema claro (automático) |
+![Área de trabalho](docs/area-de-trabalho.jpg)
+
+| Inicialização | Tela de bloqueio (digital ou senha) |
 |---|---|
-| ![Início escuro](docs/inicio-escuro.png) | ![Início claro](docs/inicio-claro.png) |
+| ![Boot](docs/inicializacao.jpg) | ![Bloqueio](docs/bloqueio.jpg) |
+
+| Tema escuro (padrão) | Tema claro |
+|---|---|
+| ![Início escuro](docs/inicio-escuro.jpg) | ![Início claro](docs/inicio-claro.jpg) |
+
+*As imagens são prévias geradas a partir dos arquivos do sistema; no notebook os
+atalhos mostram os ícones reais dos sites.*
+
+### Visual
+
+- **Boot limpo:** sem menu nem texto rolando, só o logo do Brisa com três pontos pulsando.
+- **Tela de bloqueio** com o papel de parede e um anel azul; destrava com digital ou senha.
+- **Firefox nas cores do sistema** (azul-noite no escuro, gelo no claro) e fonte Inter em tudo.
+- **Indicador de volume e brilho** com barra, ao usar as teclas Fn.
+- **Notificações discretas** no canto superior direito.
+- **Tema claro/escuro** com um clique: botão ⏻ → *Trocar tema*.
 
 ---
 
@@ -111,7 +129,7 @@ brisa-diagnostico
 | Wi-Fi | ícone 📶 da barra |
 | Volume e brilho | teclas **Fn** do notebook ou ícones da barra |
 | Bloquear | **Super+L** ou fechar a tampa |
-| Desligar / reiniciar / terminal | botão ⏻, **Super+Esc** ou 3 dedos para baixo |
+| Desligar / reiniciar / terminal / tema | botão ⏻, **Super+Esc** ou 3 dedos para baixo |
 | Captura de tela | **Print Screen** (salva na pasta pessoal) |
 
 **Ajustes** (tempo para apagar a tela, digital, bloquear ao ligar):
@@ -157,6 +175,9 @@ brisa-os/
 ```
 
 ## Limitações conhecidas
+
+- O menu do GRUB fica escondido. Para entrar no modo de recuperação, aperte **Esc**
+  várias vezes logo ao ligar.
 
 - Netflix, Disney+ e afins funcionam: na primeira vez, o Firefox baixa o componente de
   DRM (Widevine) sozinho. Aceite o aviso “Ativar DRM”.

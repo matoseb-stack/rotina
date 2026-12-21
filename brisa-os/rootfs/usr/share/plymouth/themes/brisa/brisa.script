@@ -1,0 +1,35 @@
+# Brisa OS — logo centralizado, nome e três pontos pulsando.
+Window.SetBackgroundTopColor(0.043, 0.071, 0.125);
+Window.SetBackgroundBottomColor(0.075, 0.137, 0.247);
+
+cx = Window.GetX() + Window.GetWidth() / 2;
+cy = Window.GetY() + Window.GetHeight() / 2;
+
+logo.image = Image("logo.png");
+logo.sprite = Sprite(logo.image);
+logo.sprite.SetPosition(cx - logo.image.GetWidth() / 2, cy - logo.image.GetHeight() / 2 - 60, 1);
+
+name.image = Image.Text("brisa", 0.91, 0.93, 0.96, 1, "Inter Light 26");
+name.sprite = Sprite(name.image);
+name.sprite.SetPosition(cx - name.image.GetWidth() / 2, cy + logo.image.GetHeight() / 2 - 30, 1);
+
+for (i = 0; i < 3; i++) {
+    dot[i].image = Image("dot.png");
+    dot[i].sprite = Sprite(dot[i].image);
+    dot[i].sprite.SetPosition(cx - 34 + i * 28, cy + logo.image.GetHeight() / 2 + 40, 1);
+    dot[i].sprite.SetOpacity(0.3);
+}
+
+t = 0;
+fun refresh_callback() {
+    t++;
+    for (i = 0; i < 3; i++) {
+        o = Math.Sin(t / 10 - i * 0.9);
+        dot[i].sprite.SetOpacity(0.25 + 0.75 * (o + 1) / 2);
+    }
+}
+Plymouth.SetRefreshFunction(refresh_callback);
+
+# Esconde mensagens de texto do boot.
+fun message_callback(text) { }
+Plymouth.SetMessageFunction(message_callback);

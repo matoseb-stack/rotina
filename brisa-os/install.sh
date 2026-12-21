@@ -39,7 +39,8 @@ PKGS="sway swaybg swayidle swaylock waybar wofi foot wtype grim jq procps usbuti
   fprintd libpam-fprintd
   fonts-inter fonts-noto-core fonts-noto-color-emoji locales zram-tools
   intel-microcode intel-media-va-driver firmware-iwlwifi firmware-sof-signed
-  firmware-misc-nonfree firmware-realtek tlp"
+  firmware-misc-nonfree firmware-realtek tlp
+  plymouth plymouth-label mako-notifier libnotify-bin adwaita-icon-theme"
 
 say "Instalando pacotes (sem 'recommends', para economizar espaço)..."
 export DEBIAN_FRONTEND=noninteractive
@@ -60,6 +61,25 @@ for d in /usr/lib/firefox-esr/distribution /usr/lib/firefox/distribution; do
         mkdir -p "$d" && cp /etc/firefox/policies/policies.json "$d/"
     fi
 done
+
+# ---------------------------------------------------------------- boot bonito
+# Sem menu do GRUB e sem texto rolando: só o logo do Brisa até a tela de bloqueio.
+say "Configurando a tela de inicialização..."
+if [ -f /etc/default/grub ]; then
+    sed -i -E 's/^#?GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
+    grep -q '^GRUB_TIMEOUT_STYLE=' /etc/default/grub \
+        && sed -i 's/^GRUB_TIMEOUT_STYLE=.*/GRUB_TIMEOUT_STYLE=hidden/' /etc/default/grub \
+        || echo 'GRUB_TIMEOUT_STYLE=hidden' >> /etc/default/grub
+    sed -i -E 's/^GRUB_CMDLINE_LINUX_DEFAULT=.*/GRUB_CMDLINE_LINUX_DEFAULT="quiet splash loglevel=3 rd.udev.log_level=3 vt.global_cursor_default=0"/' /etc/default/grub
+    update-grub >/dev/null 2>&1 || warn "não consegui atualizar o GRUB"
+fi
+# Driver de vídeo Intel carregado cedo, para o logo aparecer já no início.
+if [ -f /etc/initramfs-tools/modules ] && ! grep -q '^i915' /etc/initramfs-tools/modules; then
+    echo i915 >> /etc/initramfs-tools/modules
+fi
+if command -v plymouth-set-default-theme >/dev/null; then
+    plymouth-set-default-theme -R brisa >/dev/null 2>&1 || warn "não consegui ativar o tema de boot"
+fi
 
 # ---------------------------------------------------------------- usuário
 if ! id "$USER_NAME" >/dev/null 2>&1; then
@@ -113,6 +133,6 @@ for s in cups cups-browsed ModemManager apt-daily.timer apt-daily-upgrade.timer 
     systemctl disable "$s" >/dev/null 2>&1 || true
 done
 
-say "Pronto! Reinicie (sudo reboot): o notebook vai entrar direto na tela inicial do Brisa."
+say "Pronto! Reinicie (sudo reboot): o notebook vai mostrar o logo do Brisa e cair na tela de bloqueio."
 say "Para cadastrar a digital: Super+T (terminal) e rode 'brisa-enroll-finger'."
 say "Para checar o hardware: 'brisa-diagnostico'."
