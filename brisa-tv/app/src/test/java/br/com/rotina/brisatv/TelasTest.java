@@ -164,7 +164,7 @@ public class TelasTest {
             assertTrue(pos[1] + v.getHeight() <= 1080 - 40); // dentro da margem segura
         }
         assertNotNull(ultimo);
-        assertEquals(1 + 8 + 4, vistos.size());
+        assertEquals(1 + 9 + 1 + 4, vistos.size());
     }
 
     @Test
@@ -178,12 +178,71 @@ public class TelasTest {
         marcado(a, "spotify").performLongClick();
         escolher(3);
         assertNull(marcado(a, "spotify"));
-        assertEquals(7, prefs.visiveis().size());
+        assertEquals(8, prefs.visiveis().size());
         assertEquals("youtube", a.getWindow().getCurrentFocus().getTag());
 
         prefs.restaurarServicos();
         assertEquals("prime", prefs.visiveis().get(0).id);
-        assertEquals(8, prefs.visiveis().size());
+        assertEquals(9, prefs.visiveis().size());
+    }
+
+    @Test
+    public void nuvioAbrePlayStoreOuAppInstalado() throws Exception {
+        MainActivity a = abrir(MainActivity.class);
+        marcado(a, "nuvio").performClick();
+        assertEquals("market://details?id=com.nuvio.app", shadowOf(a).getNextStartedActivity().getDataString());
+        marcado(a, "nuvio").performLongClick();
+        assertEquals(3, menuAberto().getListView().getCount()); // sem opção de site
+        instalar("com.nuvio.tv");
+        marcado(a, "nuvio").performClick();
+        assertEquals("com.nuvio.tv", shadowOf(a).getNextStartedActivity().getComponent().getPackageName());
+    }
+
+    @Test
+    public void semPlayStoreNuvioVemDoGithub() {
+        shadowOf(RuntimeEnvironment.getApplication()).checkActivities(true);
+        MainActivity a = abrir(MainActivity.class);
+        marcado(a, "nuvio").performClick();
+        Intent i = shadowOf(a).getNextStartedActivity();
+        assertEquals("NuvioMedia/NuvioTV", i.getStringExtra("projeto"));
+        assertEquals("com.nuvio.tv", i.getStringExtra("pacote"));
+    }
+
+    @Test
+    public void resultadoDaInstalacaoNaoBaixaDeNovo() {
+        Intent i = new Intent(c, InstalarActivity.class).setAction("br.com.rotina.brisatv.RESULTADO")
+                .putExtra(android.content.pm.PackageInstaller.EXTRA_STATUS,
+                        android.content.pm.PackageInstaller.STATUS_SUCCESS);
+        InstalarActivity a = Robolectric.buildActivity(InstalarActivity.class, i).create().get();
+        assertTrue(a.isFinishing());
+        assertTrue(c.getPackageManager().getPackageInstaller().getMySessions().isEmpty());
+    }
+
+    @Test
+    public void escolheApkDoProcessador() throws Exception {
+        String j = "{\"assets\":[";
+        for (String n : new String[]{"app-x86_64.apk", "app-x86.apk", "app-universal.apk", "app-arm64-v8a.apk", "x.zip"}) {
+            j += "{\"name\":\"" + n + "\",\"browser_download_url\":\"https://e/" + n + "\"},";
+        }
+        j = j.substring(0, j.length() - 1) + "]}";
+        assertEquals("https://e/app-arm64-v8a.apk", InstalarActivity.escolherApk(j, new String[]{"arm64-v8a"}));
+        assertEquals("https://e/app-x86.apk", InstalarActivity.escolherApk(j, new String[]{"x86"}));
+        assertEquals("https://e/app-universal.apk", InstalarActivity.escolherApk(j, new String[]{"armeabi-v7a"}));
+        assertNull(InstalarActivity.escolherApk("{\"assets\":[]}", new String[]{"x86"}));
+    }
+
+    @Test
+    public void baixarApps() throws Exception {
+        BaixarActivity a = abrir(BaixarActivity.class);
+        foto(a, "baixar.png");
+        ViewGroup col = (ViewGroup) a.getWindow().getCurrentFocus().getParent();
+        assertEquals(1 + 2 + BaixarActivity.SUGESTOES.length, col.getChildCount());
+        col.getChildAt(3).performClick();
+        assertEquals("market://details?id=com.nuvio.app", shadowOf(a).getNextStartedActivity().getDataString());
+        assertTrue(BaixarActivity.linkValido("https://nuvio.tv/app.apk"));
+        assertFalse(BaixarActivity.linkValido("http://nuvio.tv/app.apk"));
+        assertFalse(BaixarActivity.linkValido("https://"));
+        assertFalse(BaixarActivity.linkValido("file:///sdcard/a.apk"));
     }
 
     @Test

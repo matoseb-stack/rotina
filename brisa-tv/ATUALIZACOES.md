@@ -3,6 +3,20 @@
 A versão mais nova fica no topo. As imagens da tela inicial, de Ajustes e de Novidades são geradas pelo próprio
 app durante os testes, com dados de exemplo. Os streamings instalados mostram a arte oficial deles no aparelho.
 
+## Versão 1.2 (21 de dezembro de 2026)
+
+Arquivo: [`pendrive/BrisaTV-1.2.apk`](pendrive/BrisaTV-1.2.apk)
+
+- Nuvio na tela inicial. Instala pela Play Store; sem ela, baixa a versão oficial do GitHub do projeto.
+- Botão "+" abre **Baixar apps**: busca na Play Store, sugestões com versão para TV e instalação por link.
+- Instalação por link só aceita `https`, mostra de qual site vem, e o Android pede confirmação.
+
+**Tela inicial**
+![Tela inicial](docs/v1.2/inicio.png)
+
+**Baixar apps**
+![Baixar apps](docs/v1.2/baixar.png)
+
 ## Versão 1.1 (21 de dezembro de 2026)
 
 Arquivo: [`pendrive/BrisaTV-1.1.apk`](pendrive/BrisaTV-1.1.apk)

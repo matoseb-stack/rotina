@@ -8,6 +8,9 @@ import android.widget.TextView;
 /** Histórico de versões dentro do app. Versão nova entra no começo da lista. */
 public class NovidadesActivity extends Activity {
     static final String[][] VERSOES = {
+            {"Versão 1.2", "21 de dezembro de 2026",
+                    "Nuvio na tela inicial, com instalação oficial",
+                    "Baixar apps: busca na Play Store, sugestões para TV e instalação por link"},
             {"Versão 1.1", "21 de dezembro de 2026",
                     "Logotipos no lugar dos nomes, com o YouTube em destaque",
                     "YouTube sem app: abre a versão de TV do site, com setas, OK e Voltar",

@@ -16,9 +16,9 @@ Uma TV sem Android não instala este app: o USB dela só lê fotos, vídeos e m�
 
 ## Instalar pelo pendrive
 
-1. Copie `pendrive/BrisaTV-1.1.apk` para o pendrive (formato FAT32 ou exFAT).
+1. Copie `pendrive/BrisaTV-1.2.apk` para o pendrive (formato FAT32 ou exFAT).
 2. No aparelho, instale um gerenciador de arquivos pela Play Store, como o *File Commander* ou o *X-plore*.
-3. Coloque o pendrive, abra o gerenciador e escolha o arquivo `BrisaTV-1.1.apk`.
+3. Coloque o pendrive, abra o gerenciador e escolha o arquivo `BrisaTV-1.2.apk`.
 4. Se aparecer o aviso de fontes desconhecidas, permita para o gerenciador e volte.
 5. Escolha **Instalar** e depois **Abrir**.
 
@@ -32,6 +32,11 @@ Para atualizar, repita com o arquivo novo por cima; seus ajustes ficam guardados
 
 O app oficial dá a melhor imagem. Pelo site, streamings pagos podem ter qualidade menor ou não tocar, conforme o
 aparelho.
+
+## Nuvio
+
+O [Nuvio](https://nuvio.tv) é um app gratuito e de código aberto que não traz filmes: ele organiza as fontes que
+você adiciona. A Brisa TV só abre a instalação oficial; não inclui o app nem fontes.
 
 ## Gerar o APK
 

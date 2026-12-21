@@ -37,7 +37,9 @@ final class Apps {
 
     static void abrirLoja(Activity a, Servicos.Servico s) {
         Intent loja = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + s.pacotes[0]));
-        if (!iniciar(a, loja)) aviso(a, "Este aparelho não tem a Play Store. Instale o " + s.nome + " pela loja dele.");
+        if (iniciar(a, loja)) return;
+        if (s == Servicos.NUVIO) InstalarActivity.porProjeto(a, "NuvioMedia/NuvioTV", "com.nuvio.tv");
+        else aviso(a, "Este aparelho não tem a Play Store. Instale o " + s.nome + " pela loja dele.");
     }
 
     /** Tela do Android com "Limpar dados", "Forçar parada" e "Desinstalar atualizações". */

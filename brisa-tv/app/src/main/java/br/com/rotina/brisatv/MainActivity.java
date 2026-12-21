@@ -153,13 +153,14 @@ public class MainActivity extends Activity {
         View youtube = cartao(Servicos.YOUTUBE, false);
         List<View> outros = new ArrayList<>();
         for (Servicos.Servico s : prefs.visiveis()) outros.add(cartao(s, true));
+        outros.add(baixar());
 
         servicos.removeAllViews();
         servicos.addView(youtube, new LinearLayout.LayoutParams(0, Ui.dp(this, 2 * ALTURA + 12), 2));
         LinearLayout grade = new LinearLayout(this);
         grade.setOrientation(LinearLayout.VERTICAL);
         grade.setClipChildren(false);
-        Ui.grade(grade, outros, 4, ALTURA);
+        Ui.grade(grade, outros, 5, ALTURA);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 5);
         lp.leftMargin = Ui.dp(this, 12);
         servicos.addView(grade, lp);
@@ -180,12 +181,24 @@ public class MainActivity extends Activity {
         return v;
     }
 
+    /** O "+" no fim da grade. */
+    private View baixar() {
+        TextView t = Ui.texto(this, "+", 44, Ui.CLARO);
+        t.setGravity(Gravity.CENTER);
+        t.setContentDescription("Baixar apps");
+        t.setTag("baixar");
+        Ui.focavel(t, Ui.CARTAO, () -> startActivity(new Intent(this, BaixarActivity.class)));
+        return t;
+    }
+
     private void abrir(Servicos.Servico s) {
         String pacote = Apps.instalado(getPackageManager(), s);
         if (prefs.peloSite(s.id) || pacote == null && s == Servicos.YOUTUBE) {
             SiteActivity.abrir(this, s.site);
         } else if (pacote != null) {
             Apps.abrir(this, pacote);
+        } else if (s.site == null) {
+            Apps.abrirLoja(this, s);
         } else {
             new AlertDialog.Builder(this)
                     .setTitle(s.nome)
@@ -205,12 +218,16 @@ public class MainActivity extends Activity {
         if (pacote == null) {
             nomes.add("Instalar o app");
             acoes.add(() -> Apps.abrirLoja(this, s));
-            nomes.add("Abrir pelo site");
-            acoes.add(() -> SiteActivity.abrir(this, s.site));
+            if (s.site != null) {
+                nomes.add("Abrir pelo site");
+                acoes.add(() -> SiteActivity.abrir(this, s.site));
+            }
         } else {
-            boolean site = prefs.peloSite(s.id);
-            nomes.add(site ? "Voltar a usar o app" : "Usar sempre o site");
-            acoes.add(() -> prefs.definirPeloSite(s.id, !site));
+            if (s.site != null) {
+                boolean site = prefs.peloSite(s.id);
+                nomes.add(site ? "Voltar a usar o app" : "Usar sempre o site");
+                acoes.add(() -> prefs.definirPeloSite(s.id, !site));
+            }
             nomes.add("Corrigir o app (limpar dados ou atualizar)");
             acoes.add(() -> Apps.abrirDetalhes(this, pacote));
         }
