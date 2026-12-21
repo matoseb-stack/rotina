@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Logic Academy
+Comment=Abre o Logic Academy (AppImage da pasta Downloads)
+Exec=/usr/local/bin/brisa-abrir-appimage LogicAcademy
+Icon=applications-education
+Terminal=false
+Categories=Education;

@@ -43,7 +43,7 @@ PKGS="xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xdg-user-d
   fonts-inter fonts-noto-core fonts-noto-mono fonts-noto-color-emoji locales zram-tools
   intel-microcode intel-media-va-driver firmware-iwlwifi firmware-sof-signed
   firmware-misc-nonfree firmware-realtek tlp
-  zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw
+  zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw libfuse2t64
   plymouth plymouth-label"
 
 say "Instalando pacotes (sem 'recommends', para economizar espaço). Isso demora alguns minutos..."
@@ -102,6 +102,11 @@ for home in /home/*; do
         if getent group "$g" >/dev/null 2>&1; then usermod -aG "$g" "$u"; fi
     done
     chown -R "$u:$(id -gn "$u")" "$home/.config"
+    # Atalho do Logic Academy na área de trabalho
+    mkdir -p "$home/Desktop"
+    cp /usr/share/applications/brisa-logic-academy.desktop "$home/Desktop/"
+    chmod +x "$home/Desktop/brisa-logic-academy.desktop"
+    chown -R "$u:$(id -gn "$u")" "$home/Desktop"
     say "  - $u"
 done
 
