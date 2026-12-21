@@ -116,9 +116,9 @@ locale-gen >/dev/null
 update-locale LANG=pt_BR.UTF-8
 
 # ---------------------------------------------------------------- digital
-# Digital na tela de login, no bloqueio de tela e no sudo (se o leitor for suportado).
-if command -v pam-auth-update >/dev/null && [ -f /usr/share/pam-configs/fprintd ]; then
-    pam-auth-update --enable fprintd >/dev/null 2>&1 || true
+# Digital desativada: o leitor 04e8:730a não tem driver no libfprint. Login e sudo usam só a senha.
+if command -v pam-auth-update >/dev/null; then
+    pam-auth-update --remove fprintd >/dev/null 2>&1 || true
 fi
 
 # ---------------------------------------------------------------- memória e energia
