@@ -1,5 +1,5 @@
 #!/bin/sh
-# Personalização do Brisa: papel de parede, cursor e barra.
+# Personalização do Lessa: papel de parede, cursor e barra.
 CONF="$HOME/.config/brisa/tema.conf"
 mkdir -p "$(dirname "$CONF")"
 [ -f "$CONF" ] || printf '%s\n' \
@@ -11,7 +11,7 @@ mkdir -p "$(dirname "$CONF")"
 
 troca() { sed -i "s|^$1=.*|$1=$2|" "$CONF"; }
 
-escolha=$(zenity --list --title="Personalizar o Brisa" \
+escolha=$(zenity --list --title="Personalizar o Lessa" \
     --text="Escolha o que deseja mudar. As alterações valem na hora." \
     --column="Opção" --column="Atual" --width=560 --height=340 \
     "Papel de parede" "$(basename "$WALLPAPER")" \

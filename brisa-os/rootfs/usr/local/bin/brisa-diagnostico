@@ -3,7 +3,7 @@
 ok()  { printf '  \033[1;32m✔\033[0m %s\n' "$*"; }
 bad() { printf '  \033[1;31m✘\033[0m %s\n' "$*"; }
 
-echo "Brisa OS — diagnóstico"
+echo "Lessa OS — diagnóstico"
 echo
 echo "Wi-Fi:"
 if nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi$'; then ok "placa Wi-Fi encontrada"; else bad "nenhuma placa Wi-Fi (falta firmware? rode: sudo apt install firmware-iwlwifi)"; fi

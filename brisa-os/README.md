@@ -1,4 +1,4 @@
-# Brisa OS — Linux leve com cara de Windows, para o notebook Samsung Flash F30
+# Lessa OS — Linux leve com cara de Windows, para o notebook Samsung Flash F30
 
 Uma variante de **Debian** para o notebook **Samsung Flash F30** (Intel Celeron/Pentium
 Silver, **4 GB de RAM**, **64 GB eMMC**, tela de 13,3", leitor de digital). Visual
@@ -90,7 +90,7 @@ No menu do pendrive escolha **Graphical install** e:
 | **Seleção de software** | **desmarque** “Ambiente de área de trabalho Debian” e “GNOME”; deixe só **“utilitários de sistema padrão”** |
 | Fim | **tire o pendrive** e clique em Continuar |
 
-### 4. Instalar o Brisa
+### 4. Instalar o Lessa
 
 Na tela preta, entre com seu usuário e senha (a senha não aparece enquanto digita) e cole:
 
@@ -122,7 +122,7 @@ A digital passa a valer na tela de login, no bloqueio de tela e no `sudo`.
 
 ## Leitor de digital
 
-O Brisa usa o **fprintd**, o sistema padrão de digital do Linux. Ele funciona com a
+O Lessa usa o **fprintd**, o sistema padrão de digital do Linux. Ele funciona com a
 maioria dos leitores Synaptics, Elan, Goodix e Validity, mas **não com todos**. Confira
 depois de instalar:
 
@@ -143,7 +143,7 @@ brisa-diagnostico
 |---|---|
 | Base | **Debian** mínimo |
 | Área de trabalho | **Xfce** com barra estilo Windows e menu **Whisker** (Iniciar com busca) |
-| Visual | tema **Materia**, ícones **Papirus**, fonte **Inter**, papel de parede e boot do Brisa |
+| Visual | tema **Materia**, ícones **Papirus**, fonte **Inter**, papel de parede e boot do Lessa |
 | Navegador | **Falkon** (leve, com bloqueador de anúncios embutido). O Firefox foi removido |
 | Arquivos | **Thunar** (com pendrives e lixeira) |
 | Login | **LightDM** com digital ou senha |

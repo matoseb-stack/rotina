@@ -1,5 +1,5 @@
 #!/bin/sh
-# Brisa OS — transforma um Debian mínimo (sem ambiente gráfico) em um sistema
+# Lessa OS — transforma um Debian mínimo (sem ambiente gráfico) em um sistema
 # leve, com visual parecido com o Windows, para o notebook Samsung Flash F30
 # (Intel Celeron/Pentium Silver, 4 GB de RAM, 64 GB eMMC, leitor de digital).
 #
@@ -57,7 +57,7 @@ command -v xfce4-session >/dev/null || die "Xfce não foi instalado; verifique a
 command -v falkon >/dev/null || die "Falkon não foi instalado"
 
 # ---------------------------------------------------------------- arquivos
-say "Copiando arquivos do Brisa OS..."
+say "Copiando arquivos do Lessa OS..."
 cp -a "$HERE/rootfs/." /
 chmod 755 /usr/local/bin/brisa-*
 # Falkon como navegador padrão.
@@ -67,7 +67,7 @@ apt-get purge -y firefox-esr firefox-esr-l10n-pt-br >/dev/null 2>&1 || true
 rm -rf /usr/lib/firefox-esr /etc/firefox /usr/share/brisa/firefox
 
 # ---------------------------------------------------------------- boot bonito
-# Sem menu do GRUB e sem texto rolando: só o logo do Brisa até a tela de login.
+# Sem menu do GRUB e sem texto rolando: só o logo do Lessa até a tela de login.
 say "Configurando a tela de inicialização..."
 if [ -f /etc/default/grub ]; then
     sed -i -E 's/^#?GRUB_TIMEOUT=.*/GRUB_TIMEOUT=0/' /etc/default/grub
@@ -94,7 +94,7 @@ if command -v flatpak >/dev/null 2>&1; then
 fi
 
 # ---------------------------------------------------------------- usuários
-# Aplica o visual do Brisa em todos os usuários do notebook (os de /home).
+# Aplica o visual do Lessa em todos os usuários do notebook (os de /home).
 say "Aplicando o visual nos usuários..."
 for home in /home/*; do
     u="$(basename "$home")"
@@ -110,11 +110,6 @@ for home in /home/*; do
         if getent group "$g" >/dev/null 2>&1; then usermod -aG "$g" "$u"; fi
     done
     chown -R "$u:$(id -gn "$u")" "$home/.config"
-    # Atalho do Logic Academy na área de trabalho
-    mkdir -p "$home/Desktop"
-    cp /usr/share/applications/brisa-logic-academy.desktop "$home/Desktop/"
-    chmod +x "$home/Desktop/brisa-logic-academy.desktop"
-    chown -R "$u:$(id -gn "$u")" "$home/Desktop"
     say "  - $u"
 done
 

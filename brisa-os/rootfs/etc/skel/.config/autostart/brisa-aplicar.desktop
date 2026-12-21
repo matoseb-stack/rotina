@@ -1,6 +1,6 @@
 [Desktop Entry]
 Type=Application
-Name=Brisa — aplicar preferências
+Name=Lessa — aplicar preferências
 Exec=/usr/local/bin/brisa-aplicar
 NoDisplay=true
 X-XFCE-Autostart-Override=true

@@ -1,4 +1,4 @@
-# Brisa OS — logo centralizado, nome e três pontos pulsando.
+# Lessa OS — logo centralizado, nome e três pontos pulsando.
 Window.SetBackgroundTopColor(0.043, 0.071, 0.125);
 Window.SetBackgroundBottomColor(0.075, 0.137, 0.247);
 

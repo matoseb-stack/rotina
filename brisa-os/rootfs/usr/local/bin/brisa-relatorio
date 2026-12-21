@@ -1,5 +1,5 @@
 #!/bin/sh
-# Brisa OS — relatório completo de desempenho. Só lê dados; não altera nada.
+# Lessa OS — relatório completo de desempenho. Só lê dados; não altera nada.
 # Gera ~/brisa-relatorio.txt para você enviar.
 OUT="$HOME/brisa-relatorio.txt"
 {
@@ -81,7 +81,7 @@ dmesg --level=err,warn 2>/dev/null | tail -n 40
 sec "Firmware faltando"
 dmesg 2>/dev/null | grep -iE 'firmware.*(failed|not found)|direct-firmware' | tail -n 10
 
-sec "Configurações do Brisa"
+sec "Configurações do Lessa"
 cat "$HOME/.config/brisa/tema.conf" 2>/dev/null
 xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null | sed 's/^/compositing xfwm4: /'
 xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior 2>/dev/null | sed 's/^/autohide painel: /'
