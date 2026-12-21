@@ -85,7 +85,6 @@ sec "Configurações do Lessa"
 cat "$HOME/.config/brisa/tema.conf" 2>/dev/null
 xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null | sed 's/^/compositing xfwm4: /'
 xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior 2>/dev/null | sed 's/^/autohide painel: /'
-pgrep -a picom || echo "picom: não está rodando (ok)"
 echo "Programas de inicialização:"; ls "$HOME/.config/autostart" 2>/dev/null
 
 sec "Navegador (Falkon)"

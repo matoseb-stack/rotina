@@ -38,5 +38,4 @@ xfconf-query -c xfce4-panel -p /panels/panel-1/hide-delay -n -t int -s 300
 xfce4-panel -r >/dev/null 2>&1 || true
 
 # Sem efeitos de vidro: o compositor fica desligado para poupar memória e processador
-pkill -x picom 2>/dev/null || true
 xfconf-query -c xfwm4 -p /general/use_compositing -n -t bool -s false
