@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=Brisa — primeira configuração
+Exec=/usr/local/bin/brisa-primeiro-login
+NoDisplay=true
+X-XFCE-Autostart-Override=true

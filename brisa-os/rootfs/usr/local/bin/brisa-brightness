@@ -1,5 +1,0 @@
-#!/bin/sh
-# Escolha rápida de brilho.
-choice=$(printf '☀  100%%\n☀  75%%\n☀  50%%\n☀  25%%\n☀  10%%\n' | \
-    wofi --dmenu --hide-search --prompt "" --width 320 --height 420 --cache-file /dev/null)
-[ -n "$choice" ] && brightnessctl set "$(echo "$choice" | grep -o '[0-9]*')%"

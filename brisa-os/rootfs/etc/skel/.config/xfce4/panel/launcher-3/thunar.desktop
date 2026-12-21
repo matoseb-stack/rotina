@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Arquivos
+GenericName=Gerenciador de arquivos
+Exec=thunar %F
+Icon=org.xfce.thunar
+Terminal=false
+Categories=System;FileManager;
+StartupWMClass=Thunar

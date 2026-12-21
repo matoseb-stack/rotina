@@ -1,0 +1,11 @@
+// Brisa OS — Firefox mais leve para 4 GB de RAM (padrões do sistema; dá para mudar em about:config).
+pref("browser.tabs.unloadOnLowMemory", true);
+pref("dom.ipc.processCount", 4);
+pref("browser.sessionhistory.max_total_viewers", 2);
+pref("browser.cache.memory.capacity", 65536);
+pref("browser.sessionstore.interval", 60000);
+pref("media.ffmpeg.vaapi.enabled", true);
+pref("gfx.webrender.all", true);
+pref("apz.gtk.kinetic_scroll.enabled", true);
+pref("widget.disable-swipe-tracker", false);
+pref("browser.shell.checkDefaultBrowser", false);
