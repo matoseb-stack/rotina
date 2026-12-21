@@ -56,6 +56,15 @@ final class Prefs {
         sp.edit().remove("ordem").remove("escondidos").apply();
     }
 
+    /** O usuário pediu para abrir este serviço sempre pelo site, mesmo com o app instalado. */
+    boolean peloSite(String id) {
+        return sp.getBoolean("site_" + id, false);
+    }
+
+    void definirPeloSite(String id, boolean sim) {
+        sp.edit().putBoolean("site_" + id, sim).apply();
+    }
+
     String cidade() {
         return sp.getString("cidade", "São Paulo");
     }

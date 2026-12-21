@@ -3,10 +3,7 @@ package br.com.rotina.brisatv;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
-import android.content.pm.PackageManager;
-import android.content.pm.ResolveInfo;
 import android.graphics.Typeface;
-import android.graphics.drawable.Drawable;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
@@ -30,6 +27,8 @@ import java.util.concurrent.Executors;
 /** Tela inicial: relógio, tempo, streamings e atalhos. */
 public class MainActivity extends Activity {
     private static final Locale BR = new Locale("pt", "BR");
+    /** Altura de cada linha de logotipos, em dp. */
+    private static final int ALTURA = 118;
     private static final long HORA = 3_600_000L;
     private static final long ATUALIZA_A_CADA = HORA / 2;
 
@@ -59,15 +58,14 @@ public class MainActivity extends Activity {
         LinearLayout tela = Ui.coluna(this);
         tela.addView(cabecalho());
         servicos = new LinearLayout(this);
-        servicos.setOrientation(LinearLayout.VERTICAL);
         servicos.setClipChildren(false);
         tela.addView(servicos);
 
         List<View> atalhos = new ArrayList<>();
-        atalhos.add(atalho("Investimentos", PainelActivity.class));
-        atalhos.add(atalho("Todos os apps", AppsActivity.class));
-        atalhos.add(atalho("Novidades", NovidadesActivity.class));
-        atalhos.add(atalho("Ajustes", AjustesActivity.class));
+        atalhos.add(atalho("Investimentos", () -> SiteActivity.abrir(this, Dados.PAINEL)));
+        atalhos.add(atalho("Pendrive", this::abrirVlc));
+        atalhos.add(atalho("Todos os apps", () -> startActivity(new Intent(this, AppsActivity.class))));
+        atalhos.add(atalho("Ajustes", () -> startActivity(new Intent(this, AjustesActivity.class))));
         LinearLayout barra = new LinearLayout(this);
         barra.setOrientation(LinearLayout.VERTICAL);
         barra.setClipChildren(false);
@@ -139,10 +137,10 @@ public class MainActivity extends Activity {
         return linha;
     }
 
-    private View atalho(String nome, Class<? extends Activity> tela) {
+    private View atalho(String nome, Runnable aoClicar) {
         TextView t = Ui.texto(this, nome, 17, Ui.CLARO);
         t.setGravity(Gravity.CENTER);
-        Ui.focavel(t, Ui.CARTAO, () -> startActivity(new Intent(this, tela)));
+        Ui.focavel(t, Ui.CARTAO, aoClicar);
         return t;
     }
 
@@ -152,66 +150,96 @@ public class MainActivity extends Activity {
     }
 
     private void montarServicos(String focar) {
-        PackageManager pm = getPackageManager();
-        List<View> cartoes = new ArrayList<>();
-        for (Servicos.Servico s : prefs.visiveis()) {
-            String pacote = Apps.instalado(pm, s);
-            View v = Ui.cartao(this, s.nome, pacote == null ? "Instalar" : null,
-                    pacote == null ? null : arte(pm, pacote), false,
-                    pacote == null ? apagada(s.cor) : s.cor,
-                    () -> {
-                        if (pacote == null) Apps.abrirLoja(this, s);
-                        else Apps.abrir(this, pacote);
-                    });
-            v.setTag(s.id);
-            v.setOnLongClickListener(x -> {
-                menu(s);
-                return true;
-            });
-            cartoes.add(v);
-        }
+        View youtube = cartao(Servicos.YOUTUBE, false);
+        List<View> outros = new ArrayList<>();
+        for (Servicos.Servico s : prefs.visiveis()) outros.add(cartao(s, true));
+
         servicos.removeAllViews();
-        Ui.grade(servicos, cartoes, 5, 118);
+        servicos.addView(youtube, new LinearLayout.LayoutParams(0, Ui.dp(this, 2 * ALTURA + 12), 2));
+        LinearLayout grade = new LinearLayout(this);
+        grade.setOrientation(LinearLayout.VERTICAL);
+        grade.setClipChildren(false);
+        Ui.grade(grade, outros, 4, ALTURA);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, -2, 5);
+        lp.leftMargin = Ui.dp(this, 12);
+        servicos.addView(grade, lp);
 
         View alvo = focar == null ? null : servicos.findViewWithTag(focar);
-        if (alvo == null && !cartoes.isEmpty() && getWindow().getCurrentFocus() == null) alvo = cartoes.get(0);
+        if (alvo == null && getWindow().getCurrentFocus() == null) alvo = youtube;
         if (alvo != null) Ui.focar(alvo);
     }
 
-    /** Banner de TV do app instalado (null se ele não tiver um). */
-    private static Drawable arte(PackageManager pm, String pacote) {
-        try {
-            Intent i = pm.getLeanbackLaunchIntentForPackage(pacote);
-            if (i != null) {
-                ResolveInfo r = pm.resolveActivity(i, 0);
-                Drawable d = r == null ? null : r.activityInfo.loadBanner(pm);
-                if (d != null) return d;
-            }
-            return pm.getApplicationBanner(pacote);
-        } catch (PackageManager.NameNotFoundException e) {
-            return null;
+    private View cartao(Servicos.Servico s, boolean preencher) {
+        String pacote = Apps.instalado(getPackageManager(), s);
+        View v = Ui.logotipo(this, s, pacote != null, preencher, () -> abrir(s));
+        v.setTag(s.id);
+        v.setOnLongClickListener(x -> {
+            menu(s);
+            return true;
+        });
+        return v;
+    }
+
+    private void abrir(Servicos.Servico s) {
+        String pacote = Apps.instalado(getPackageManager(), s);
+        if (prefs.peloSite(s.id) || pacote == null && s == Servicos.YOUTUBE) {
+            SiteActivity.abrir(this, s.site);
+        } else if (pacote != null) {
+            Apps.abrir(this, pacote);
+        } else {
+            new AlertDialog.Builder(this)
+                    .setTitle(s.nome)
+                    .setItems(new String[]{"Instalar o app (melhor imagem)", "Abrir pelo site"}, (d, n) -> {
+                        if (n == 0) Apps.abrirLoja(this, s);
+                        else SiteActivity.abrir(this, s.site);
+                    })
+                    .show();
         }
     }
 
-    /** Mistura a cor com o fundo, para o que falta instalar ficar em segundo plano. */
-    private static int apagada(int cor) {
-        int r = 0;
-        for (int d = 0; d <= 16; d += 8) {
-            r |= (((cor >> d & 0xFF) * 45 + (0x0E2A33 >> d & 0xFF) * 55) / 100) << d;
-        }
-        return 0xFF000000 | r;
-    }
-
+    /** Menu de quem segura OK: trocar entre app e site, consertar o app e organizar a tela. */
     private void menu(Servicos.Servico s) {
+        String pacote = Apps.instalado(getPackageManager(), s);
+        List<String> nomes = new ArrayList<>();
+        List<Runnable> acoes = new ArrayList<>();
+        if (pacote == null) {
+            nomes.add("Instalar o app");
+            acoes.add(() -> Apps.abrirLoja(this, s));
+            nomes.add("Abrir pelo site");
+            acoes.add(() -> SiteActivity.abrir(this, s.site));
+        } else {
+            boolean site = prefs.peloSite(s.id);
+            nomes.add(site ? "Voltar a usar o app" : "Usar sempre o site");
+            acoes.add(() -> prefs.definirPeloSite(s.id, !site));
+            nomes.add("Corrigir o app (limpar dados ou atualizar)");
+            acoes.add(() -> Apps.abrirDetalhes(this, pacote));
+        }
+        if (s != Servicos.YOUTUBE) {
+            nomes.add("Mover para o começo");
+            acoes.add(() -> {
+                prefs.moverParaInicio(s.id);
+                montarServicos(s.id);
+            });
+            nomes.add("Esconder da tela inicial");
+            acoes.add(() -> {
+                prefs.esconder(s.id);
+                montarServicos(Servicos.YOUTUBE.id);
+            });
+        }
         new AlertDialog.Builder(this)
                 .setTitle(s.nome)
-                .setItems(new String[]{"Mover para o começo", "Esconder da tela inicial"}, (d, n) -> {
-                    if (n == 0) prefs.moverParaInicio(s.id);
-                    else prefs.esconder(s.id);
-                    List<Servicos.Servico> restantes = prefs.visiveis();
-                    montarServicos(restantes.isEmpty() ? null : restantes.get(0).id);
-                })
+                .setItems(nomes.toArray(new String[0]), (d, n) -> acoes.get(n).run())
                 .show();
+    }
+
+    private void abrirVlc() {
+        String pacote = Apps.instalado(getPackageManager(), Servicos.VLC);
+        if (pacote != null) {
+            Apps.abrir(this, pacote);
+            return;
+        }
+        Apps.aviso(this, "Para ver os arquivos do pendrive, instale o VLC.");
+        Apps.abrirLoja(this, Servicos.VLC);
     }
 
     private void mostrarHora(long agora) {

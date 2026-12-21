@@ -20,8 +20,8 @@ public class AppsActivity extends Activity {
         List<View> cartoes = new ArrayList<>();
         for (ResolveInfo r : Apps.todos(this)) {
             String pacote = r.activityInfo.packageName;
-            cartoes.add(Ui.cartao(this, r.loadLabel(pm).toString(), null, r.loadIcon(pm), true,
-                    Ui.CARTAO, () -> Apps.abrir(this, pacote)));
+            cartoes.add(Ui.app(this, r.loadLabel(pm), r.loadIcon(pm),
+                    () -> Apps.abrir(this, pacote)));
         }
         if (cartoes.isEmpty()) {
             col.addView(Ui.texto(this, "Nenhum outro app instalado ainda.", 18, Ui.SUAVE));

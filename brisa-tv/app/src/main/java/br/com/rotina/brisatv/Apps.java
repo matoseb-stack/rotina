@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
+import android.provider.Settings;
 import android.widget.Toast;
 
 import java.text.Collator;
@@ -37,6 +38,12 @@ final class Apps {
     static void abrirLoja(Activity a, Servicos.Servico s) {
         Intent loja = new Intent(Intent.ACTION_VIEW, Uri.parse("market://details?id=" + s.pacotes[0]));
         if (!iniciar(a, loja)) aviso(a, "Este aparelho não tem a Play Store. Instale o " + s.nome + " pela loja dele.");
+    }
+
+    /** Tela do Android com "Limpar dados", "Forçar parada" e "Desinstalar atualizações". */
+    static void abrirDetalhes(Activity a, String pacote) {
+        Intent i = new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.parse("package:" + pacote));
+        if (!iniciar(a, i)) aviso(a, "Abra Configurações > Apps no menu do aparelho.");
     }
 
     /** Tudo que dá para abrir no aparelho, sem repetição e em ordem alfabética. */

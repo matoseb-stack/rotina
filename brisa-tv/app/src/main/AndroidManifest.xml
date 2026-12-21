@@ -53,9 +53,10 @@
 
         <activity android:name=".AppsActivity" android:screenOrientation="landscape" />
         <activity android:name=".AjustesActivity" android:screenOrientation="landscape" />
+        <activity android:name=".VerificarActivity" android:screenOrientation="landscape" />
         <activity android:name=".NovidadesActivity" android:screenOrientation="landscape" />
         <activity
-            android:name=".PainelActivity"
+            android:name=".SiteActivity"
             android:configChanges="keyboard|keyboardHidden|navigation|orientation|screenSize|screenLayout|smallestScreenSize"
             android:screenOrientation="landscape" />
     </application>

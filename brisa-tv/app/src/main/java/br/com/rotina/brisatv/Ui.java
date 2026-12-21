@@ -105,49 +105,58 @@ final class Ui {
         v.post(v::requestFocus);
     }
 
-    /** Cartão de app: a arte do próprio app quando existe, ou o nome sobre a cor. */
-    static FrameLayout cartao(Context c, String nome, String nota, Drawable arte, boolean icone,
-                              int cor, Runnable aoClicar) {
+    /** Cartão só com o logotipo. A setinha no canto indica que o app não está instalado. */
+    static FrameLayout logotipo(Context c, Servicos.Servico s, boolean instalado, boolean preencher,
+                                Runnable aoClicar) {
         FrameLayout f = new FrameLayout(c);
-        focavel(f, cor, aoClicar);
-        f.setContentDescription(nota == null ? nome : nome + ", " + nota);
+        focavel(f, s.cor, aoClicar);
+        // O nome não aparece, mas o leitor de tela precisa dele.
+        f.setContentDescription(instalado ? s.nome : s.nome + ", não instalado");
         int m = dp(c, 3);
         f.setPadding(m, m, m, m);
-        if (arte != null && !icone) {
-            ImageView i = new ImageView(c);
-            i.setImageDrawable(arte);
-            i.setScaleType(ImageView.ScaleType.CENTER_CROP);
-            GradientDrawable recorte = new GradientDrawable();
-            recorte.setCornerRadius(dp(c, 8));
-            i.setBackground(recorte);
-            i.setClipToOutline(true);
-            f.addView(i, new FrameLayout.LayoutParams(-1, -1));
-            return f;
+        ImageView i = new ImageView(c);
+        i.setImageResource(s.logo);
+        i.setScaleType(preencher ? ImageView.ScaleType.CENTER_CROP : ImageView.ScaleType.FIT_CENTER);
+        GradientDrawable recorte = new GradientDrawable();
+        recorte.setCornerRadius(dp(c, 8));
+        i.setBackground(recorte);
+        i.setClipToOutline(true);
+        FrameLayout.LayoutParams lp = new FrameLayout.LayoutParams(-1, -1);
+        if (!preencher) lp.setMargins(dp(c, 36), dp(c, 36), dp(c, 36), dp(c, 36));
+        f.addView(i, lp);
+        if (!instalado) {
+            TextView t = texto(c, "↓", 13, CLARO);
+            t.setGravity(Gravity.CENTER);
+            GradientDrawable g = new GradientDrawable();
+            g.setShape(GradientDrawable.OVAL);
+            g.setColor(0xCC071519);
+            t.setBackground(g);
+            FrameLayout.LayoutParams canto = new FrameLayout.LayoutParams(dp(c, 22), dp(c, 22),
+                    Gravity.END | Gravity.BOTTOM);
+            canto.setMargins(0, 0, dp(c, 6), dp(c, 6));
+            f.addView(t, canto);
         }
+        return f;
+    }
+
+    /** Cartão de app comum: ícone e nome. */
+    static LinearLayout app(Context c, CharSequence nome, Drawable icone, Runnable aoClicar) {
         LinearLayout col = new LinearLayout(c);
         col.setOrientation(LinearLayout.VERTICAL);
         col.setGravity(Gravity.CENTER);
-        if (arte != null) {
-            ImageView i = new ImageView(c);
-            i.setImageDrawable(arte);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 36), dp(c, 36));
-            lp.bottomMargin = dp(c, 6);
-            col.addView(i, lp);
-        }
-        TextView t = texto(c, nome, arte == null ? 18 : 14, 0xFFFFFFFF);
-        t.setTypeface(medio());
+        focavel(col, CARTAO, aoClicar);
+        ImageView i = new ImageView(c);
+        i.setImageDrawable(icone);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(dp(c, 36), dp(c, 36));
+        lp.bottomMargin = dp(c, 6);
+        col.addView(i, lp);
+        TextView t = texto(c, nome, 14, CLARO);
         t.setGravity(Gravity.CENTER);
         t.setSingleLine(true);
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setPadding(dp(c, 6), 0, dp(c, 6), 0);
         col.addView(t);
-        if (nota != null) {
-            TextView n = texto(c, nota, 13, 0xFFE3ECEB);
-            n.setGravity(Gravity.CENTER);
-            col.addView(n);
-        }
-        f.addView(col, new FrameLayout.LayoutParams(-1, -1));
-        return f;
+        return col;
     }
 
     /** Linha larga com título e explicação, usada em Ajustes. */

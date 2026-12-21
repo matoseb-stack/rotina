@@ -19,8 +19,8 @@ android {
         applicationId = "br.com.rotina.brisatv"
         minSdk = 21
         targetSdk = 35
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.1"
     }
 
     signingConfigs {
@@ -46,7 +46,7 @@ android {
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
-        unitTests.all { it.systemProperty("telas", rootProject.file("docs").path) }
+        unitTests.all { it.systemProperty("telas", rootProject.file("docs/v${defaultConfig.versionName}").path) }
     }
 }
 

@@ -45,6 +45,10 @@ public class AjustesActivity extends Activity {
                     prefs.restaurarServicos();
                     Apps.aviso(this, "Serviços restaurados.");
                 }));
+        col.addView(Ui.opcao(this, "Verificar aparelho", "Procura causas comuns de travamento e de app que não abre",
+                () -> startActivity(new Intent(this, VerificarActivity.class))));
+        col.addView(Ui.opcao(this, "Novidades", "O que mudou em cada versão",
+                () -> startActivity(new Intent(this, NovidadesActivity.class))));
         col.addView(Ui.opcao(this, "Configurações do aparelho", "Wi-Fi, som, imagem e controle", () -> {
             if (!Apps.iniciar(this, new Intent(Settings.ACTION_SETTINGS))) {
                 Apps.aviso(this, "Abra as configurações pelo menu do aparelho.");

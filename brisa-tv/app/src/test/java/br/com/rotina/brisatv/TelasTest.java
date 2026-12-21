@@ -16,6 +16,8 @@ import android.content.IntentFilter;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.os.Looper;
+import android.view.KeyEvent;
+import android.view.MotionEvent;
 import android.view.View;
 import android.view.ViewGroup;
 
@@ -90,60 +92,170 @@ public class TelasTest {
         return a.getWindow().getDecorView().findViewWithTag(tag);
     }
 
+    private static AlertDialog menuAberto() {
+        shadowOf(Looper.getMainLooper()).idle();
+        return ShadowAlertDialog.getLatestAlertDialog();
+    }
+
+    private static void escolher(int n) {
+        shadowOf(menuAberto()).clickOnItem(n);
+        shadowOf(Looper.getMainLooper()).idle();
+    }
+
+    private static String proximoSite(Activity a) {
+        return shadowOf(a).getNextStartedActivity().getStringExtra("url");
+    }
+
     @Test
-    public void inicioAbreAppInstaladoELojaParaOQueFalta() throws Exception {
+    public void inicioAbreAppInstaladoELojaOuSiteParaOQueFalta() throws Exception {
         for (String p : new String[]{"com.google.android.youtube.tv", "com.amazon.amazonvideo.livingroom",
                 "com.netflix.ninja", "com.globo.globotv"}) instalar(p);
         MainActivity a = abrir(MainActivity.class);
         assertEquals("youtube", a.getWindow().getCurrentFocus().getTag());
         foto(a, "inicio.png");
 
-        marcado(a, "prime").performClick();
-        assertEquals("com.amazon.amazonvideo.livingroom",
+        marcado(a, "youtube").performClick();
+        assertEquals("com.google.android.youtube.tv",
                 shadowOf(a).getNextStartedActivity().getComponent().getPackageName());
         marcado(a, "disney").performClick();
+        escolher(0);
         assertEquals("market://details?id=com.disney.disneyplus",
+                shadowOf(a).getNextStartedActivity().getDataString());
+        marcado(a, "disney").performClick();
+        escolher(1);
+        assertEquals("https://www.disneyplus.com/pt-br", proximoSite(a));
+    }
+
+    @Test
+    public void youtubeUsaSiteSemAppOuQuandoPedido() throws Exception {
+        MainActivity a = abrir(MainActivity.class);
+        marcado(a, "youtube").performClick();
+        assertEquals("https://www.youtube.com/tv", proximoSite(a));
+
+        instalar("com.google.android.youtube.tv");
+        marcado(a, "youtube").performLongClick();
+        escolher(0); // Usar sempre o site
+        marcado(a, "youtube").performClick();
+        assertEquals("https://www.youtube.com/tv", proximoSite(a));
+        marcado(a, "youtube").performLongClick();
+        assertEquals(2, menuAberto().getListView().getCount()); // sem mover nem esconder
+        escolher(1);
+        assertEquals("package:com.google.android.youtube.tv",
                 shadowOf(a).getNextStartedActivity().getDataString());
     }
 
     @Test
     public void controleAlcancaTodosOsCartoes() {
         MainActivity a = abrir(MainActivity.class);
-        View f = a.getWindow().getCurrentFocus();
-        for (int n = 0; n < 4; n++) f = f.focusSearch(View.FOCUS_RIGHT);
-        assertEquals("disney", f.getTag());
-        f = f.focusSearch(View.FOCUS_DOWN);
-        assertEquals("vlc", f.getTag());
-        f = f.focusSearch(View.FOCUS_DOWN);
-        assertEquals("Ajustes", ((android.widget.TextView) f).getText().toString());
-        for (int n = 0; n < 3; n++) f = f.focusSearch(View.FOCUS_LEFT);
-        assertEquals("Investimentos", ((android.widget.TextView) f).getText().toString());
-        // Tudo cabe na tela, dentro da margem segura.
-        int[] pos = new int[2];
-        f.getLocationOnScreen(pos);
-        assertTrue(pos[1] + f.getHeight() <= 1080 - 40);
+        java.util.Set<Object> vistos = new java.util.HashSet<>();
+        java.util.ArrayDeque<View> fila = new java.util.ArrayDeque<>();
+        fila.add(a.getWindow().getCurrentFocus());
+        View ultimo = null;
+        while (!fila.isEmpty()) {
+            View v = fila.poll();
+            if (!vistos.add(v)) continue;
+            ultimo = v;
+            for (int d : new int[]{View.FOCUS_LEFT, View.FOCUS_RIGHT, View.FOCUS_UP, View.FOCUS_DOWN}) {
+                View p = v.focusSearch(d);
+                if (p != null) fila.add(p);
+            }
+            int[] pos = new int[2];
+            v.getLocationOnScreen(pos);
+            assertTrue(pos[1] + v.getHeight() <= 1080 - 40); // dentro da margem segura
+        }
+        assertNotNull(ultimo);
+        assertEquals(1 + 8 + 4, vistos.size());
     }
 
     @Test
     public void moverEEsconder() {
         MainActivity a = abrir(MainActivity.class);
-        marcado(a, "vlc").performLongClick();
-        AlertDialog d = ShadowAlertDialog.getLatestAlertDialog();
-        shadowOf(d).clickOnItem(0);
-        shadowOf(Looper.getMainLooper()).idle();
-        assertEquals("vlc", prefs.visiveis().get(0).id);
-        assertEquals("vlc", a.getWindow().getCurrentFocus().getTag());
+        marcado(a, "spotify").performLongClick();
+        escolher(2);
+        assertEquals("spotify", prefs.visiveis().get(0).id);
+        assertEquals("spotify", a.getWindow().getCurrentFocus().getTag());
 
-        marcado(a, "vlc").performLongClick();
-        shadowOf(ShadowAlertDialog.getLatestAlertDialog()).clickOnItem(1);
-        shadowOf(Looper.getMainLooper()).idle();
-        assertNull(marcado(a, "vlc"));
-        assertEquals(9, prefs.visiveis().size());
-        assertNotNull(a.getWindow().getCurrentFocus());
+        marcado(a, "spotify").performLongClick();
+        escolher(3);
+        assertNull(marcado(a, "spotify"));
+        assertEquals(7, prefs.visiveis().size());
+        assertEquals("youtube", a.getWindow().getCurrentFocus().getTag());
 
         prefs.restaurarServicos();
-        assertEquals("youtube", prefs.visiveis().get(0).id);
-        assertEquals(10, prefs.visiveis().size());
+        assertEquals("prime", prefs.visiveis().get(0).id);
+        assertEquals(8, prefs.visiveis().size());
+    }
+
+    @Test
+    public void ponteiroMoveClicaERola() throws Exception {
+        java.util.List<Integer> acoes = new java.util.ArrayList<>();
+        Activity a = Robolectric.buildActivity(Activity.class).setup().get();
+        View alvo = new View(a) {
+            @Override
+            public boolean dispatchTouchEvent(MotionEvent e) {
+                acoes.add(e.getActionMasked());
+                return true;
+            }
+
+            @Override
+            public boolean dispatchGenericMotionEvent(MotionEvent e) {
+                acoes.add(e.getAxisValue(MotionEvent.AXIS_VSCROLL) < 0 ? 100 : 101);
+                return true;
+            }
+        };
+        Ponteiro p = new Ponteiro(a, alvo);
+        p.layout(0, 0, 1920, 1080);
+        assertEquals(960, p.x, 0);
+        p.tecla(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_RIGHT));
+        assertEquals(976, p.x, 0);
+        p.tecla(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_CENTER));
+        p.tecla(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_DPAD_CENTER));
+        assertEquals(java.util.Arrays.asList(MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP), acoes);
+        for (int n = 0; n < 200; n++) p.tecla(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_DPAD_DOWN));
+        assertEquals(1079, p.y, 0);
+        assertEquals(100, (int) acoes.get(acoes.size() - 1)); // rolou para baixo
+        assertFalse(p.tecla(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_A)));
+    }
+
+    @Test
+    public void siteTrataVoltarEIdentificacao() {
+        String caixa = "Mozilla/5.0 (Linux; Android 9; BOX; wv) Version/4.0 Chrome/83.0.1 Mobile Safari/537.36";
+        assertFalse(SiteActivity.identificacao(caixa, true).contains("Mobile"));
+        assertTrue(SiteActivity.identificacao(caixa, false).contains("X11; Linux x86_64) "));
+        assertTrue(SiteActivity.identificacao(caixa, false).contains("Chrome/83.0.1 "));
+
+        Intent i = new Intent(c, SiteActivity.class).putExtra("url", "https://pluto.tv");
+        SiteActivity a = Robolectric.buildActivity(SiteActivity.class, i).setup().get();
+        a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_DOWN, KeyEvent.KEYCODE_BACK));
+        assertFalse(a.isFinishing());
+        a.dispatchKeyEvent(new KeyEvent(KeyEvent.ACTION_UP, KeyEvent.KEYCODE_BACK));
+        assertTrue(a.isFinishing());
+    }
+
+    @Test
+    public void verificacaoApontaProblemas() throws Exception {
+        assertTrue(VerificarActivity.avaliarHora(60_000).ok);
+        assertFalse(VerificarActivity.avaliarHora(-86_400_000L * 365).ok);
+        assertFalse(VerificarActivity.avaliarEspaco(300_000_000L).ok);
+        assertFalse(VerificarActivity.avaliarYoutube("com.google.android.youtube").ok);
+        assertTrue(VerificarActivity.avaliarProtecao("L1").ok);
+        assertFalse(VerificarActivity.avaliarProtecao("L3").ok);
+        assertFalse(VerificarActivity.avaliarWebView("52.0.2743").ok);
+        assertFalse(VerificarActivity.avaliarWebView(null).ok);
+        assertTrue(VerificarActivity.avaliarWebView("120.0.6099").ok);
+        byte[] ntp = new byte[48];
+        java.nio.ByteBuffer.wrap(ntp).putInt(40, (int) (2_208_988_800L + 1_800_000_000L));
+        assertEquals(1_800_000_000_000L, VerificarActivity.lerNtp(ntp));
+
+        VerificarActivity a = abrir(VerificarActivity.class);
+        a.mostrar(java.util.Arrays.asList(
+                new VerificarActivity.Item(true, "Internet funcionando", "Conexão respondendo", null),
+                VerificarActivity.avaliarHora(86_400_000L),
+                VerificarActivity.avaliarEspaco(5_200_000_000L),
+                VerificarActivity.avaliarProtecao("L3"),
+                VerificarActivity.avaliarYoutube(null)));
+        shadowOf(Looper.getMainLooper()).idle();
+        foto(a, "verificar.png");
     }
 
     @Test
