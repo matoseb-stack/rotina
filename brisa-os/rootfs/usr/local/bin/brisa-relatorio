@@ -29,7 +29,7 @@ ps -eo pcpu,rss,comm --sort=-pcpu | head -n 8
 
 sec "Memória por programa (top 10)"
 ps -eo rss,comm --sort=-rss | head -n 11 | awk 'NR==1{print "    MB   programa"} NR>1{printf "%6d  %s\n", $1/1024, $2}'
-echo "Processos do Firefox: $(pgrep -c firefox-esr 2>/dev/null)"
+echo "Processos do Falkon: $(pgrep -c falkon 2>/dev/null)"
 echo "Processos do Xfce: $(pgrep -c xfce 2>/dev/null)"
 
 sec "Serviços falhando"
@@ -88,9 +88,8 @@ xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior 2>/dev/null | s
 pgrep -a picom || echo "picom: não está rodando (ok)"
 echo "Programas de inicialização:"; ls "$HOME/.config/autostart" 2>/dev/null
 
-sec "Firefox"
-grep -E 'processCount|cache.memory|sessionstore' /usr/lib/firefox-esr/defaults/pref/brisa.js 2>/dev/null
-echo "Versão: $(firefox-esr --version 2>/dev/null)"
+sec "Navegador (Falkon)"
+echo "Versão: $(falkon --version 2>/dev/null)"
 
 echo
 echo "=== FIM ==="

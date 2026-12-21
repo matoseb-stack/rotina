@@ -3,7 +3,7 @@
 Uma variante de **Debian** para o notebook **Samsung Flash F30** (Intel Celeron/Pentium
 Silver, **4 GB de RAM**, **64 GB eMMC**, tela de 13,3", leitor de digital). Visual
 parecido com o Windows: barra de tarefas embaixo, menu Iniciar com busca, relógio com
-data, janelas com minimizar/maximizar/fechar à direita e o **Firefox** como navegador.
+data, janelas com minimizar/maximizar/fechar à direita e o **Falkon** como navegador.
 
 ![Área de trabalho](docs/area-de-trabalho.jpg)
 
@@ -29,7 +29,7 @@ data, janelas com minimizar/maximizar/fechar à direita e o **Firefox** como nav
 |---|---|
 | Menu Iniciar | **tecla Windows** ou o logo no canto esquerdo da barra |
 | Procurar um programa | abra o menu e comece a digitar |
-| Firefox / Arquivos | ícones fixados na barra |
+| Menu Iniciar | atalhos do Falkon e Configurações |
 | Explorador de arquivos | **Windows + E** |
 | Trocar de janela | **Alt + Tab** |
 | Fechar janela | **Alt + F4** ou ✕ |
@@ -144,7 +144,7 @@ brisa-diagnostico
 | Base | **Debian** mínimo |
 | Área de trabalho | **Xfce** com barra estilo Windows e menu **Whisker** (Iniciar com busca) |
 | Visual | tema **Materia**, ícones **Papirus**, fonte **Inter**, papel de parede e boot do Brisa |
-| Navegador | **Firefox ESR** em português, com uBlock Origin e sem telemetria |
+| Navegador | **Falkon** (leve, com bloqueador de anúncios embutido). O Firefox foi removido |
 | Arquivos | **Thunar** (com pendrives e lixeira) |
 | Login | **LightDM** com digital ou senha |
 | Memória / bateria | **zram** + ajustes do kernel · **TLP** |
@@ -160,16 +160,15 @@ brisa-os/
     ├── etc/skel/.config/xfce4/        # barra, menu Iniciar, tema, janelas, energia
     ├── etc/lightdm/                   # tela de login
     ├── etc/X11/xorg.conf.d/           # touchpad (toque = clique)
-    ├── etc/firefox/policies/          # políticas do Firefox
     ├── etc/sysctl.d/90-brisa.conf     # memória
     ├── usr/local/bin/brisa-*          # diagnóstico, digital, primeira configuração
-    └── usr/share/                     # logo, papel de parede, tema de boot, prefs do Firefox
+    └── usr/share/                     # logo, papel de parede, tema de boot
 ```
 
 ## Limitações conhecidas
 
 - O menu do GRUB fica escondido. Para o modo de recuperação, aperte **Esc** várias vezes ao ligar.
-- Netflix e afins: na primeira vez, aceite o aviso do Firefox para **ativar DRM**.
-- O armazenamento eMMC é mais lento que um SSD: a primeira abertura do Firefox depois de
+- Netflix e afins: na primeira vez, o Falkon pode não reproduzir alguns serviços com proteção (DRM).
+- O armazenamento eMMC é mais lento que um SSD: a primeira abertura do navegador depois de
   ligar leva alguns segundos.
 - Se não sair som, rode `brisa-diagnostico`.

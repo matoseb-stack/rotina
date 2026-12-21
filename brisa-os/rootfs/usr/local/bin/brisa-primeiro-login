@@ -28,4 +28,4 @@ add '/xfwm4/custom/<Super>Right'              'tile_right_key'
 
 mkdir -p "$(dirname "$MARK")" && touch "$MARK"
 notify-send -i /usr/share/brisa/logo.svg "Bem-vindo ao Brisa" \
-    "Dock embaixo, janelas de vidro e Firefox com envio de abas."
+    "Dock embaixo, janelas de vidro e Falkon, um navegador leve."

@@ -36,7 +36,7 @@ PKGS="xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xdg-user-d
   xfce4-notifyd xfce4-screensaver xfce4-screenshooter xfce4-taskmanager
   xfce4-terminal thunar thunar-volman gvfs gvfs-backends udisks2 ristretto mousepad
   materia-gtk-theme papirus-icon-theme adwaita-icon-theme
-  firefox-esr firefox-esr-l10n-pt-br
+  falkon
   network-manager network-manager-gnome
   pipewire pipewire-pulse wireplumber pavucontrol
   fprintd libpam-fprintd libnotify-bin procps usbutils polkitd
@@ -54,20 +54,17 @@ for p in $PKGS; do
 done
 
 command -v xfce4-session >/dev/null || die "Xfce não foi instalado; verifique a internet e os repositórios"
-command -v firefox-esr >/dev/null   || die "Firefox não foi instalado"
+command -v falkon >/dev/null || die "Falkon não foi instalado"
 
 # ---------------------------------------------------------------- arquivos
 say "Copiando arquivos do Brisa OS..."
 cp -a "$HERE/rootfs/." /
 chmod 755 /usr/local/bin/brisa-*
-# Políticas e preferências do Firefox (sem telemetria, uBlock, mais leve com 4 GB).
-if [ -d /usr/lib/firefox-esr ]; then
-    mkdir -p /usr/lib/firefox-esr/distribution /usr/lib/firefox-esr/defaults/pref
-    cp /etc/firefox/policies/policies.json /usr/lib/firefox-esr/distribution/
-    cp /usr/share/brisa/firefox/brisa.js /usr/lib/firefox-esr/defaults/pref/brisa.js
-fi
-# Firefox como navegador padrão.
-update-alternatives --set x-www-browser /usr/bin/firefox-esr >/dev/null 2>&1 || true
+# Falkon como navegador padrão.
+update-alternatives --set x-www-browser /usr/bin/falkon >/dev/null 2>&1 || true
+# Remove o Firefox, que foi substituído pelo Falkon (libera memória e disco).
+apt-get purge -y firefox-esr firefox-esr-l10n-pt-br >/dev/null 2>&1 || true
+rm -rf /usr/lib/firefox-esr /etc/firefox /usr/share/brisa/firefox
 
 # ---------------------------------------------------------------- boot bonito
 # Sem menu do GRUB e sem texto rolando: só o logo do Brisa até a tela de login.
