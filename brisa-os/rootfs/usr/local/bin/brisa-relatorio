@@ -1,0 +1,99 @@
+#!/bin/sh
+# Brisa OS — relatório completo de desempenho. Só lê dados; não altera nada.
+# Gera ~/brisa-relatorio.txt para você enviar.
+OUT="$HOME/brisa-relatorio.txt"
+{
+echo "=== BRISA — RELATÓRIO DE DESEMPENHO ($(date)) ==="
+
+sec() { echo; echo "----- $1 -----"; }
+
+sec "Sistema"
+uname -a; cat /etc/debian_version 2>/dev/null
+uptime
+systemd-detect-virt 2>/dev/null
+
+sec "Memória"
+free -m
+grep -E 'MemAvailable|SwapTotal|SwapFree|Dirty|Writeback:' /proc/meminfo
+zramctl 2>/dev/null || echo "zram: sem dispositivo"
+echo "swappiness: $(cat /proc/sys/vm/swappiness)"
+
+sec "Pressão (PSI: quanto o sistema espera por memória, CPU e disco)"
+for f in memory cpu io; do echo "[$f]"; cat /proc/pressure/$f 2>/dev/null; done
+
+sec "Processador"
+nproc; cat /proc/loadavg
+grep -m1 'model name' /proc/cpuinfo
+cat /sys/devices/system/cpu/cpu0/cpufreq/scaling_governor 2>/dev/null
+ps -eo pcpu,rss,comm --sort=-pcpu | head -n 8
+
+sec "Memória por programa (top 10)"
+ps -eo rss,comm --sort=-rss | head -n 11 | awk 'NR==1{print "    MB   programa"} NR>1{printf "%6d  %s\n", $1/1024, $2}'
+echo "Processos do Firefox: $(pgrep -c firefox-esr 2>/dev/null)"
+echo "Processos do Xfce: $(pgrep -c xfce 2>/dev/null)"
+
+sec "Serviços falhando"
+systemctl --failed --no-pager 2>/dev/null
+
+sec "Tempo de inicialização (top 15)"
+systemd-analyze 2>/dev/null
+systemd-analyze blame --no-pager 2>/dev/null | head -n 15
+
+sec "Serviços ativos"
+systemctl list-unit-files --state=enabled --no-pager 2>/dev/null
+
+sec "Armazenamento"
+df -h / /home 2>/dev/null
+lsblk -o NAME,SIZE,TYPE,MOUNTPOINT,FSTYPE 2>/dev/null
+mount | grep ' / ' 
+echo "Escritas totais no eMMC (setores de 512 B): $(awk '{print "leitura="$1, "escrita="$5}' /sys/block/mmcblk0/stat 2>/dev/null)"
+du -sh /var/log /var/cache/apt /home/* 2>/dev/null
+
+sec "Energia e bateria"
+for b in /sys/class/power_supply/BAT*; do
+    [ -d "$b" ] || continue
+    echo "$(basename "$b"): $(cat "$b/capacity" 2>/dev/null)% $(cat "$b/status" 2>/dev/null)"
+    echo "  design: $(cat "$b/energy_full_design" 2>/dev/null)  atual: $(cat "$b/energy_full" 2>/dev/null)"
+done
+tlp-stat -s 2>/dev/null | head -n 12
+
+sec "Temperatura"
+sensors 2>/dev/null | head -n 20 || echo "sensors não instalado"
+
+sec "Vídeo e placa gráfica"
+lspci -k 2>/dev/null | grep -EA3 'VGA|Display'
+vainfo 2>/dev/null | head -n 5
+
+sec "Rede"
+nmcli -t -f DEVICE,TYPE,STATE device 2>/dev/null
+iw dev 2>/dev/null | grep -E 'Interface|type' 
+
+sec "Digital"
+lsusb 2>/dev/null | grep -iE 'finger|synaptics|elan|goodix|validity|egis|fpc'
+fprintd-list "$USER" 2>&1 | head -n 5
+
+sec "Erros do sistema neste boot (prioridade erro ou pior, 30 linhas)"
+journalctl -b -p err --no-pager 2>/dev/null | tail -n 30
+
+sec "Erros de hardware e driver (kernel)"
+dmesg --level=err,warn 2>/dev/null | tail -n 40
+
+sec "Firmware faltando"
+dmesg 2>/dev/null | grep -iE 'firmware.*(failed|not found)|direct-firmware' | tail -n 10
+
+sec "Configurações do Brisa"
+cat "$HOME/.config/brisa/tema.conf" 2>/dev/null
+xfconf-query -c xfwm4 -p /general/use_compositing 2>/dev/null | sed 's/^/compositing xfwm4: /'
+xfconf-query -c xfce4-panel -p /panels/panel-1/autohide-behavior 2>/dev/null | sed 's/^/autohide painel: /'
+pgrep -a picom || echo "picom: não está rodando (ok)"
+echo "Programas de inicialização:"; ls "$HOME/.config/autostart" 2>/dev/null
+
+sec "Firefox"
+grep -E 'processCount|cache.memory|sessionstore' /usr/lib/firefox-esr/defaults/pref/brisa.js 2>/dev/null
+echo "Versão: $(firefox-esr --version 2>/dev/null)"
+
+echo
+echo "=== FIM ==="
+} > "$OUT" 2>&1
+echo "Relatório salvo em: $OUT"
+echo "Envie esse arquivo para o Claude (ou copie o conteúdo)."

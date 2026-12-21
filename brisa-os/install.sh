@@ -43,7 +43,7 @@ PKGS="xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xdg-user-d
   fonts-inter fonts-noto-core fonts-noto-mono fonts-noto-color-emoji locales zram-tools
   intel-microcode intel-media-va-driver firmware-iwlwifi firmware-sof-signed
   firmware-misc-nonfree firmware-realtek tlp
-  zenity dmz-cursor-theme xcursor-themes
+  zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw
   plymouth plymouth-label"
 
 say "Instalando pacotes (sem 'recommends', para economizar espaço). Isso demora alguns minutos..."
