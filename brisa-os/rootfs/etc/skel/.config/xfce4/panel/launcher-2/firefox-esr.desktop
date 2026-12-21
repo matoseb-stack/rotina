@@ -1,9 +1,0 @@
-[Desktop Entry]
-Type=Application
-Name=Firefox
-GenericName=Navegador
-Exec=/usr/lib/firefox-esr/firefox-esr %u
-Icon=firefox-esr
-Terminal=false
-Categories=Network;WebBrowser;
-StartupWMClass=firefox-esr
