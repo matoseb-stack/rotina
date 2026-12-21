@@ -106,6 +106,9 @@ for home in /home/*; do
     mkdir -p "$home/.config"
     cp -a /etc/skel/.config/. "$home/.config/"
     rm -f "$home/.config/brisa/primeiro-login-ok"
+    # Remove atalhos antigos que não existem mais (dock e compositor de vidro)
+    rm -f "$home/.config/autostart/brisa-dock.desktop" "$home/.config/autostart/brisa-picom.desktop"
+    sed -i '/^EFEITOS=/d' "$home/.config/brisa/tema.conf" 2>/dev/null || true
     for g in video audio netdev plugdev sudo; do
         if getent group "$g" >/dev/null 2>&1; then usermod -aG "$g" "$u"; fi
     done
@@ -146,7 +149,7 @@ fi
 say "Ativando serviços..."
 systemctl enable NetworkManager lightdm zramswap tlp >/dev/null 2>&1 || true
 systemctl set-default graphical.target >/dev/null
-for s in cups cups-browsed ModemManager apt-daily.timer apt-daily-upgrade.timer man-db.timer; do
+for s in cups cups-browsed ModemManager bluetooth avahi-daemon packagekit apt-daily.timer apt-daily-upgrade.timer man-db.timer; do
     systemctl disable "$s" >/dev/null 2>&1 || true
 done
 
