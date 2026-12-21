@@ -11,7 +11,7 @@ if nmcli -t -f TYPE device 2>/dev/null | grep -q '^wifi$'; then ok "placa Wi-Fi 
 echo "Áudio:"
 if wpctl status 2>/dev/null | grep -q "Sinks:" && wpctl status | sed -n '/Sinks:/,/Sources:/p' | grep -q '[0-9]\.'; then ok "saída de som encontrada"; else bad "sem saída de som (rode: sudo apt install firmware-sof-signed e reinicie)"; fi
 
-echo "Vídeo (aceleração):"
+echo "Vídeo (aceleração no Firefox):"
 if [ -e /usr/lib/x86_64-linux-gnu/dri/iHD_drv_video.so ]; then ok "driver VA-API Intel instalado"; else bad "driver VA-API ausente (sudo apt install intel-media-va-driver)"; fi
 
 echo "Leitor de digital:"
