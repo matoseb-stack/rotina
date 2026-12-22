@@ -1,9 +1,10 @@
 #!/bin/sh
-# Personalização do Lessa: papel de parede, cursor e barra.
+# Ajustes do Lessa no estilo "Ajustes do Sistema" do macOS: leve, sem efeitos, só zenity.
 CONF="$HOME/.config/brisa/tema.conf"
+PADRAO_WALL=/usr/share/brisa/wallpaper/brisa.jpg
 mkdir -p "$(dirname "$CONF")"
 [ -f "$CONF" ] || printf '%s\n' \
-    'WALLPAPER=/usr/share/brisa/wallpaper/brisa.jpg' \
+    "WALLPAPER=$PADRAO_WALL" \
     'CURSOR=Adwaita' 'CURSOR_SIZE=24' \
     'BARRA_AUTOHIDE=on' > "$CONF"
 # shellcheck disable=SC1090
@@ -11,31 +12,34 @@ mkdir -p "$(dirname "$CONF")"
 
 troca() { sed -i "s|^$1=.*|$1=$2|" "$CONF"; }
 
-escolha=$(zenity --list --title="Personalizar o Lessa" \
-    --text="Escolha o que deseja mudar. As alterações valem na hora." \
-    --column="Opção" --column="Atual" --width=560 --height=340 \
-    "Papel de parede" "$(basename "$WALLPAPER")" \
-    "Cursor do mouse" "$CURSOR" \
-    "Tamanho do cursor" "$CURSOR_SIZE" \
-    "Barra inferior escondida" "$BARRA_AUTOHIDE") || exit 0
+escolha=$(zenity --list --title="Ajustes" \
+    --text="Aparência e mouse. As mudanças valem na hora." \
+    --column="Ajuste" --column="Atual" --width=560 --height=380 \
+    "Aparência › Imagem de fundo" "$(basename "$WALLPAPER")" \
+    "Mouse › Tema do cursor" "$CURSOR" \
+    "Mouse › Tamanho do cursor" "$CURSOR_SIZE" \
+    "Barra › Ocultar automaticamente" "$BARRA_AUTOHIDE" \
+    "Restaurar padrões" "Lessa") || exit 0
 
 case "$escolha" in
-    "Papel de parede")
-        f=$(zenity --file-selection --title="Escolha uma imagem" \
-            --file-filter="Imagens | *.jpg *.jpeg *.png *.svg" \
-            --filename=/usr/share/brisa/wallpaper/) || exit 0
+    "Aparência › Imagem de fundo")
+        f=$(zenity --file-selection --title="Imagem de fundo" \
+            --file-filter="Imagens | *.jpg *.jpeg *.png" \
+            --filename="$HOME/") || exit 0
         troca WALLPAPER "$f" ;;
-    "Cursor do mouse")
+    "Mouse › Tema do cursor")
         lista=$(for t in /usr/share/icons/*; do [ -d "$t/cursors" ] && basename "$t"; done)
         # shellcheck disable=SC2086
-        c=$(zenity --list --title="Cursor do mouse" --column="Tema" $lista --height=360) || exit 0
+        c=$(zenity --list --title="Tema do cursor" --column="Tema" $lista --height=360) || exit 0
         troca CURSOR "$c" ;;
-    "Tamanho do cursor")
+    "Mouse › Tamanho do cursor")
         s=$(zenity --scale --title="Tamanho do cursor" --text="Escolha o tamanho" \
             --value="$CURSOR_SIZE" --min-value=16 --max-value=64 --step=4) || exit 0
         troca CURSOR_SIZE "$s" ;;
-    "Barra inferior escondida")
-        if zenity --question --text="Esconder a barra inferior sozinha?
-(Ela aparece ao encostar o mouse na borda de baixo.)"; then troca BARRA_AUTOHIDE on; else troca BARRA_AUTOHIDE off; fi ;;
+    "Barra › Ocultar automaticamente")
+        if zenity --question --text="Ocultar a barra sozinha?
+Ela aparece ao encostar o mouse na borda de baixo."; then troca BARRA_AUTOHIDE on; else troca BARRA_AUTOHIDE off; fi ;;
+    "Restaurar padrões")
+        troca WALLPAPER "$PADRAO_WALL"; troca CURSOR Adwaita; troca CURSOR_SIZE 24; troca BARRA_AUTOHIDE on ;;
 esac
 /usr/local/bin/brisa-aplicar &
