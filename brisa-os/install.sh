@@ -92,21 +92,21 @@ fi
 # Remove restos de programas que não fazem mais parte do Lessa (Falkon, AppImages e atalhos).
 apt-get purge -y falkon >/dev/null 2>&1 || true
 rm -f /usr/share/applications/brisa-logic-academy.desktop /usr/local/bin/brisa-abrir-appimage
-rm -f /usr/share/applications/*[Nn]uvio*.desktop /usr/share/applications/*[Pp]apiro*.desktop /usr/share/applications/*[Ll]ogic*.desktop
+rm -f /usr/share/applications/*[Pp]apiro*.desktop /usr/share/applications/*[Ll]ogic*.desktop
 # Apps instalados por Flatpak com esses nomes (ex.: Nuvio, Papiro, Logic Academy).
 if command -v flatpak >/dev/null 2>&1; then
-    for app in $(flatpak list --app --columns=application 2>/dev/null | grep -iE 'nuvio|papiro|papyrus|logic|gearlever'); do
+    for app in $(flatpak list --app --columns=application 2>/dev/null | grep -iE 'papiro|papyrus|logic|gearlever'); do
         flatpak uninstall -y --noninteractive "$app" >/dev/null 2>&1 || true
     done
 fi
 for h in /home/*; do
     [ -d "$h" ] || continue
-    rm -rf "$h/AppImages" "$h/.local/share/nuvio" "$h/.config/nuvio" "$h/.config/Nuvio" "$h/.local/share/papiro" "$h/.config/papiro" "$h/.config/Papiro"
+    rm -rf "$h/AppImages" "$h/.local/share/papiro" "$h/.config/papiro" "$h/.config/Papiro"
     rm -rf "$h/.config/Logic Academy" "$h/.config/logic-academy" "$h/.local/share/Logic Academy" "$h/.local/share/logic-academy"
-    rm -f "$h"/Downloads/*[Nn]uvio*  "$h"/Downloads/*[Pp]apiro* "$h"/Downloads/*[Ll]ogic*[Aa]cademy* "$h"/Downloads/*[Aa]pp[Ii]mage
-    rm -f "$h"/Imagens/*[Nn]uvio* "$h"/Imagens/*[Pp]apiro* "$h"/Imagens/*[Ll]ogic*[Aa]cademy*
-    rm -f "$h"/.local/share/applications/*[Nn]uvio*.desktop "$h"/.local/share/applications/*[Pp]apiro*.desktop "$h"/.local/share/applications/*[Ll]ogic*.desktop
-    rm -f "$h"/Desktop/*[Nn]uvio*.desktop "$h"/Desktop/*[Pp]apiro*.desktop "$h"/Desktop/*[Ll]ogic*.desktop
+    rm -f "$h"/Downloads/*[Pp]apiro* "$h"/Downloads/*[Ll]ogic*[Aa]cademy* "$h"/Downloads/*[Aa]pp[Ii]mage
+    rm -f "$h"/Imagens/*[Pp]apiro* "$h"/Imagens/*[Ll]ogic*[Aa]cademy*
+    rm -f "$h"/.local/share/applications/*[Pp]apiro*.desktop "$h"/.local/share/applications/*[Ll]ogic*.desktop
+    rm -f "$h"/Desktop/*[Pp]apiro*.desktop "$h"/Desktop/*[Ll]ogic*.desktop
 done
 # Remove o Gear Lever e o Synaptic, se estiverem instalados (não são mais usados).
 flatpak uninstall -y --noninteractive it.mijorus.gearlever >/dev/null 2>&1 || true
