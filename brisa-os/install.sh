@@ -89,6 +89,16 @@ if command -v plymouth-set-default-theme >/dev/null; then
 fi
 
 # ---------------------------------------------------------------- programas AppImage
+# Remove restos de programas que não fazem mais parte do Lessa (Falkon, AppImages e atalhos).
+apt-get purge -y falkon >/dev/null 2>&1 || true
+rm -f /usr/share/applications/brisa-logic-academy.desktop /usr/local/bin/brisa-abrir-appimage
+rm -f /usr/share/applications/*[Nn]uvio*.desktop /usr/share/applications/*[Pp]apiro*.desktop /usr/share/applications/*[Ll]ogic*.desktop
+for h in /home/*; do
+    [ -d "$h" ] || continue
+    rm -rf "$h/AppImages"
+    rm -f "$h"/.local/share/applications/*[Nn]uvio*.desktop "$h"/.local/share/applications/*[Pp]apiro*.desktop "$h"/.local/share/applications/*[Ll]ogic*.desktop
+    rm -f "$h"/Desktop/*[Nn]uvio*.desktop "$h"/Desktop/*[Pp]apiro*.desktop "$h"/Desktop/*[Ll]ogic*.desktop
+done
 # Remove o Gear Lever e o Synaptic, se estiverem instalados (não são mais usados).
 flatpak uninstall -y --noninteractive it.mijorus.gearlever >/dev/null 2>&1 || true
 apt-get purge -y synaptic >/dev/null 2>&1 || true
