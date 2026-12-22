@@ -43,7 +43,7 @@ PKGS="xserver-xorg-core xserver-xorg-input-libinput x11-xserver-utils xdg-user-d
   fonts-inter fonts-noto-core fonts-noto-mono fonts-noto-color-emoji locales zram-tools
   intel-microcode intel-media-va-driver firmware-iwlwifi firmware-sof-signed
   firmware-misc-nonfree firmware-realtek tlp
-  zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw libfuse2t64 libmpv2 libwebkit2gtk-4.1-0 vainfo xdg-utils
+  blueman bluez zenity dmz-cursor-theme xcursor-themes lm-sensors pciutils usbutils iw libfuse2t64 libmpv2 libwebkit2gtk-4.1-0 vainfo xdg-utils
   plymouth plymouth-label"
 
 say "Instalando pacotes (sem 'recommends', para economizar espaço). Isso demora alguns minutos..."
@@ -158,10 +158,10 @@ fi
 
 # ---------------------------------------------------------------- serviços
 say "Ativando serviços..."
-systemctl enable NetworkManager lightdm zramswap tlp >/dev/null 2>&1 || true
+systemctl enable NetworkManager lightdm zramswap tlp bluetooth >/dev/null 2>&1 || true
 systemctl set-default graphical.target >/dev/null
 # Desliga serviços e tarefas que não são usados e que gastam memória ou escrevem no eMMC.
-for s in cups cups-browsed ModemManager bluetooth avahi-daemon packagekit apt-daily.timer apt-daily-upgrade.timer man-db.timer \
+for s in cups cups-browsed ModemManager avahi-daemon packagekit apt-daily.timer apt-daily-upgrade.timer man-db.timer \
          e2scrub_all.timer e2scrub_reap.service dpkg-db-backup.timer systemd-pstore.service; do
     systemctl disable "$s" >/dev/null 2>&1 || true
 done
