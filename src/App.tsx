@@ -9,6 +9,7 @@ import { Home } from './pages/Home'
 import { Privacidade } from './pages/Privacidade'
 import { Progresso } from './pages/Progresso'
 import { Rotina } from './pages/Rotina'
+import { Tradutor } from './pages/Tradutor'
 
 const ROUTES: Record<string, { title: string; Page: () => React.JSX.Element }> = {
   '/': { title: 'Rotina Inteligente', Page: Home },
@@ -16,6 +17,7 @@ const ROUTES: Record<string, { title: string; Page: () => React.JSX.Element }> =
   '/progresso': { title: 'Progresso · Rotina Inteligente', Page: Progresso },
   '/avisos': { title: 'Avisos · Rotina Inteligente', Page: Avisos },
   '/privacidade': { title: 'Privacidade · Rotina Inteligente', Page: Privacidade },
+  '/tradutor': { title: 'Tradutor de EPUB · Rotina Inteligente', Page: Tradutor },
 }
 
 export default function App() {

@@ -1354,3 +1354,45 @@ code {
     transition: none !important;
   }
 }
+
+/* ---------- Tradutor de EPUB ---------- */
+.tradutor {
+  display: grid;
+  gap: 16px;
+  max-width: 640px;
+}
+
+.tradutor .card {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+}
+
+.tradutor .card-title {
+  margin: 0;
+}
+
+.tradutor-escolher:focus-within {
+  outline: 3px solid var(--sol);
+  outline-offset: 2px;
+}
+
+.tradutor-nome {
+  overflow-wrap: anywhere;
+}
+
+.tradutor-erro {
+  color: #9b3b2a;
+}
+
+.tradutor-barra {
+  width: 100%;
+  height: 12px;
+  accent-color: var(--floresta);
+}
+
+.tradutor-acoes {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px;
+}

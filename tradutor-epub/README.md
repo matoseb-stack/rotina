@@ -3,6 +3,9 @@
 Traduz livros EPUB do inglês para o português do Brasil, mantendo capa, imagens, itálicos, notas, links e índice.
 É um arquivo Python só, sem bibliotecas para instalar e sem chave de API.
 
+No celular (iPhone ou Android), use https://matoseb-stack.github.io/rotina/tradutor, sem instalar nada. A página tem a
+mesma lógica, em `src/lib/epub.ts`: ao mudar uma, mude a outra.
+
 ## Windows
 
 1. Instale o Python (uma vez só). No PowerShell:
