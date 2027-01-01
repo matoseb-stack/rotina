@@ -1,0 +1,159 @@
+"""Guarda as voltas num arquivo SQLite."""
+import csv
+import io
+import json
+import os
+import sqlite3
+import threading
+import time
+import zlib
+
+import analise
+
+ESQUEMA = """
+CREATE TABLE IF NOT EXISTS ajuste (nome TEXT PRIMARY KEY, valor TEXT);
+CREATE TABLE IF NOT EXISTS carro (id INTEGER PRIMARY KEY, nome TEXT);
+CREATE TABLE IF NOT EXISTS pista (id INTEGER PRIMARY KEY, nome TEXT, tracado BLOB NOT NULL,
+  provisorio INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS volta (id INTEGER PRIMARY KEY, quando INTEGER NOT NULL,
+  pista INTEGER NOT NULL REFERENCES pista(id), carro INTEGER NOT NULL REFERENCES carro(id),
+  numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL, vmax REAL NOT NULL, gasto REAL NOT NULL,
+  largada INTEGER NOT NULL, dados BLOB NOT NULL);
+CREATE INDEX IF NOT EXISTS volta_grupo ON volta (pista, carro, tempo_ms);
+"""
+CAMPOS = ("t", "x", "z", "vel", "acel", "freio", "marcha", "rpm")
+CASAS = (4, 2, 2, 1, 0, 0, None, 0)
+
+
+def _compactar(obj):
+    return zlib.compress(json.dumps(obj, separators=(",", ":")).encode())
+
+
+def _abrir(blob):
+    return json.loads(zlib.decompress(blob))
+
+
+def _amostras(dados):
+    return list(zip(dados["t"], dados["x"], dados["z"]))
+
+
+class Banco:
+    def __init__(self, caminho):
+        pasta = os.path.dirname(caminho)
+        if pasta:
+            os.makedirs(pasta, exist_ok=True)
+        self.trava = threading.RLock()
+        self.con = sqlite3.connect(caminho, check_same_thread=False)
+        self.con.row_factory = sqlite3.Row
+        self.con.execute("PRAGMA journal_mode=WAL")
+        self.con.executescript(ESQUEMA)
+
+    def fechar(self):
+        with self.trava:
+            self.con.close()
+
+    def _um(self, sql, *args):
+        return self.con.execute(sql, args).fetchone()
+
+    # ---------- ajustes e nomes ----------
+
+    def ajuste(self, nome):
+        with self.trava:
+            r = self._um("SELECT valor FROM ajuste WHERE nome=?", nome)
+            return r[0] if r else None
+
+    def definir_ajuste(self, nome, valor):
+        with self.trava, self.con:
+            self.con.execute("INSERT OR REPLACE INTO ajuste VALUES (?,?)", (nome, valor))
+
+    def nomear(self, tipo, ident, nome):
+        if tipo not in ("pista", "carro"):
+            raise ValueError("tipo desconhecido")
+        with self.trava, self.con:
+            return self.con.execute(f"UPDATE {tipo} SET nome=? WHERE id=?", (nome or None, ident)).rowcount > 0
+
+    # ---------- voltas ----------
+
+    def salvar(self, volta, quando=None):
+        """Salva a volta, reconhecendo a pista pelo traçado. Devolve o número dela no banco."""
+        todas = volta["amostras"]
+        gasto = max(0.0, todas[0][8] - todas[-1][8])
+        vmax = max(a[3] for a in todas)
+        am = todas[::3]  # 20 pontos por segundo bastam
+        if am[-1] is not todas[-1]:
+            am.append(todas[-1])
+        dados = {c: [a[i] if CASAS[i] is None else round(a[i], CASAS[i]) for a in am]
+                 for i, c in enumerate(CAMPOS)}
+        with self.trava, self.con:
+            pista, dados["s"] = self._achar_pista(am, volta["largada"])
+            self.con.execute("INSERT OR IGNORE INTO carro (id) VALUES (?)", (volta["carro"],))
+            return self.con.execute(
+                "INSERT INTO volta (quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,dados) "
+                "VALUES (?,?,?,?,?,?,?,?,?)",
+                (int(quando or time.time()), pista, volta["carro"], volta["numero"], volta["tempo_ms"],
+                 round(vmax, 1), round(gasto, 2), int(volta["largada"]), _compactar(dados))).lastrowid
+
+    def _achar_pista(self, am, largada):
+        for r in self.con.execute("SELECT * FROM pista ORDER BY id DESC").fetchall():
+            pontos = _abrir(r["tracado"])
+            # Um traçado vindo da largada tem um pedaço a mais antes da linha de chegada.
+            s = None
+            if r["provisorio"] and not largada:
+                proprio = analise.tracado(am)
+                for v in self.con.execute("SELECT dados FROM volta WHERE pista=? AND largada=1 LIMIT 1", (r["id"],)):
+                    if analise.mesma_pista(_amostras(_abrir(v["dados"])), proprio, True):
+                        self._trocar_tracado(r["id"], proprio)
+                        s = analise.projetar(am, proprio)[0]
+            else:
+                s = analise.mesma_pista(am, pontos, largada)
+            if s:
+                return r["id"], [round(d, 1) for d in s]
+        pontos = analise.tracado(am)
+        novo = self.con.execute("INSERT INTO pista (tracado, provisorio) VALUES (?,?)",
+                                (_compactar(pontos), int(largada))).lastrowid
+        return novo, [round(d, 1) for d in analise.projetar(am, pontos)[0]]
+
+    def _trocar_tracado(self, pista, pontos):
+        self.con.execute("UPDATE pista SET tracado=?, provisorio=0 WHERE id=?", (_compactar(pontos), pista))
+        for v in self.con.execute("SELECT id, dados FROM volta WHERE pista=?", (pista,)).fetchall():
+            d = _abrir(v["dados"])
+            d["s"] = [round(x, 1) for x in analise.projetar(_amostras(d), pontos)[0]]
+            self.con.execute("UPDATE volta SET dados=? WHERE id=?", (_compactar(d), v["id"]))
+
+    def listar(self):
+        with self.trava:
+            return {
+                "voltas": [dict(r) for r in self.con.execute(
+                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada FROM volta ORDER BY id DESC")],
+                "pistas": {r["id"]: r["nome"] or f"Pista {r['id']}" for r in
+                           self.con.execute("SELECT id,nome FROM pista")},
+                "carros": {r["id"]: r["nome"] or f"Carro {r['id']}" for r in
+                           self.con.execute("SELECT id,nome FROM carro")},
+            }
+
+    def comparar(self, a, b):
+        with self.trava:
+            va, vb = (self._um("SELECT pista,dados FROM volta WHERE id=?", i) for i in (a, b))
+            if not va or not vb:
+                raise LookupError("volta não encontrada")
+            if va["pista"] != vb["pista"]:
+                raise ValueError("as voltas são de pistas diferentes")
+            pontos = _abrir(self._um("SELECT tracado FROM pista WHERE id=?", va["pista"])[0])
+        return analise.comparar(_abrir(va["dados"]), _abrir(vb["dados"]), pontos)
+
+    def apagar(self, ident):
+        with self.trava, self.con:
+            return self.con.execute("DELETE FROM volta WHERE id=?", (ident,)).rowcount > 0
+
+    def csv(self, ident):
+        with self.trava:
+            r = self._um("SELECT dados FROM volta WHERE id=?", ident)
+        if not r:
+            raise LookupError("volta não encontrada")
+        d = _abrir(r["dados"])
+        saida = io.StringIO()
+        w = csv.writer(saida)
+        w.writerow(["tempo_s", "distancia_m", "velocidade_kmh", "acelerador_pct", "freio_pct", "marcha", "rpm",
+                    "x_m", "z_m"])
+        w.writerows(zip(d["t"], d["s"], d["vel"], d["acel"], d["freio"], d["marcha"], d["rpm"], d["x"], d["z"]))
+        return saida.getvalue()

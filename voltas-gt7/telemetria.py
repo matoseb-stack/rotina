@@ -1,0 +1,234 @@
+"""Recebe a telemetria do Gran Turismo 7 e separa as voltas completas.
+
+Protocolo não oficial. Posições dos campos conferidas com github.com/Bornhall/gt7telemetry.
+"""
+import math
+import socket
+import struct
+import threading
+import time
+from collections import namedtuple
+
+PORTA_PS5 = 33739
+PORTA_LOCAL = 33740
+TAMANHO = 296
+MAGICO = 0x47375330
+CHAVE = b"Simulator Interface Packet GT7 ver 0.0"[:32]
+QUADROS = 60  # pacotes por segundo
+
+Pacote = namedtuple("Pacote", "id x y z rpm combustivel vel volta ultima na_pista pausado carregando "
+                              "marcha acel freio carro")
+
+
+# ---------- Salsa20 ----------
+
+def _bloco(chave, nonce, contador):
+    k = struct.unpack("<8I", chave)
+    n = struct.unpack("<2I", nonce)
+    e = (0x61707865, k[0], k[1], k[2], k[3], 0x3320646E, n[0], n[1],
+         contador & 0xFFFFFFFF, contador >> 32, 0x79622D32, k[4], k[5], k[6], k[7], 0x6B206574)
+    x = list(e)
+    m = 0xFFFFFFFF
+    passos = ((0, 4, 8, 12), (5, 9, 13, 1), (10, 14, 2, 6), (15, 3, 7, 11),
+              (0, 1, 2, 3), (5, 6, 7, 4), (10, 11, 8, 9), (15, 12, 13, 14))
+    for _ in range(10):
+        for a, b, c, d in passos:
+            t = (x[a] + x[d]) & m
+            x[b] ^= ((t << 7) | (t >> 25)) & m
+            t = (x[b] + x[a]) & m
+            x[c] ^= ((t << 9) | (t >> 23)) & m
+            t = (x[c] + x[b]) & m
+            x[d] ^= ((t << 13) | (t >> 19)) & m
+            t = (x[d] + x[c]) & m
+            x[a] ^= ((t << 18) | (t >> 14)) & m
+    return struct.pack("<16I", *((a + b) & m for a, b in zip(x, e)))
+
+
+def salsa20(dados, chave, nonce, blocos=None):
+    """Cifra ou decifra. Com `blocos`, processa só esses blocos de 64 bytes (o resto fica como está)."""
+    saida = bytearray(dados)
+    for i in blocos if blocos is not None else range((len(dados) + 63) // 64):
+        parte = dados[i * 64:i * 64 + 64]
+        fluxo = _bloco(chave, nonce, i)[:len(parte)]
+        saida[i * 64:i * 64 + 64] = (int.from_bytes(parte, "little")
+                                     ^ int.from_bytes(fluxo, "little")).to_bytes(len(parte), "little")
+    return bytes(saida)
+
+
+def nonce_do_pacote(dados):
+    iv1 = int.from_bytes(dados[0x40:0x44], "little")
+    return struct.pack("<2I", iv1 ^ 0xDEADBEAF, iv1)
+
+
+def decifrar(dados):
+    """Devolve o pacote decifrado, ou None se não for telemetria do GT7."""
+    if len(dados) < TAMANHO:
+        return None
+    # Nada do que usamos está no bloco 3: pular economiza processador.
+    claro = salsa20(dados[:TAMANHO], CHAVE, nonce_do_pacote(dados), (0, 1, 2, 4))
+    return claro if int.from_bytes(claro[:4], "little") == MAGICO else None
+
+
+def ler(d):
+    x, y, z = struct.unpack_from("<3f", d, 0x04)
+    rpm, = struct.unpack_from("<f", d, 0x3C)
+    combustivel, = struct.unpack_from("<f", d, 0x44)
+    vel, = struct.unpack_from("<f", d, 0x4C)
+    ident, volta = struct.unpack_from("<ih", d, 0x70)
+    ultima, = struct.unpack_from("<i", d, 0x7C)
+    sinais = d[0x8E]
+    carro, = struct.unpack_from("<i", d, 0x124)
+    return Pacote(ident, x, y, z, rpm, combustivel, vel, volta, ultima,
+                  bool(sinais & 1), bool(sinais & 2), bool(sinais & 4),
+                  d[0x90] & 15, d[0x91] / 2.55, d[0x92] / 2.55, carro)
+
+
+# ---------- separação das voltas ----------
+
+class Separador:
+    """Recebe pacotes em ordem e chama `ao_completar(volta)` a cada volta inteira e confiável."""
+
+    FALHA_MAX = QUADROS // 2  # perda de mais de meio segundo estraga a volta
+    ESPERA = 30               # pacotes de espera pelo tempo oficial da volta
+    TOLERANCIA = 0.5          # diferença aceita entre o tempo medido e o oficial (s)
+
+    def __init__(self, ao_completar):
+        self.ao_completar = ao_completar
+        self.anterior = None
+        self.amostras = None     # None: esperando uma volta começar
+        self.tempo = 0.0
+        self.pendente = None
+
+    def descartar(self):
+        self.anterior = self.amostras = self.pendente = None
+
+    def receber(self, p):
+        ant = self.anterior
+        if ant and p.id <= ant.id:
+            if ant.id - p.id < QUADROS:
+                return           # pacote repetido ou fora de ordem
+            self.descartar()     # o jogo reiniciou a contagem
+            ant = None
+        if p.carregando or not p.na_pista:
+            # A última volta da corrida pode terminar junto com a saída da pista.
+            self._fechar_pendente(p)
+            self.descartar()
+            return
+        self._fechar_pendente(p)
+        self.anterior = p
+        if ant is None or p.volta < ant.volta:
+            self.amostras = None
+            self._comecar_no_grid(p)
+            return
+        if p.carro != ant.carro or p.volta > ant.volta + 1:
+            self.amostras = self.pendente = None
+        if p.pausado or ant.pausado:
+            if p.volta != ant.volta:
+                self.amostras = None
+            return
+        dt = (p.id - ant.id) / QUADROS
+        if p.id - ant.id > self.FALHA_MAX or math.dist((p.x, p.z), (ant.x, ant.z)) > 20 + 200 * dt:
+            self.amostras = None
+        if p.volta == ant.volta + 1:
+            if self.amostras:
+                self._guardar(p, self.tempo + dt)
+                self.pendente = {"numero": ant.volta, "carro": p.carro, "amostras": self.amostras,
+                                 "tempo": self.tempo + dt, "ultima_antes": ant.ultima, "limite": p.id + self.ESPERA}
+            self.amostras, self.tempo = [], 0.0
+            self._guardar(p, 0.0)
+        elif self.amostras is not None:
+            self.tempo += dt
+            self._guardar(p, self.tempo)
+        else:
+            self._comecar_no_grid(p)
+
+    def _comecar_no_grid(self, p):
+        # Parado na volta 1: pode ser a largada. Se não for, o tempo oficial não bate e a volta é descartada.
+        if p.volta == 1 and p.vel < 0.5 and not p.pausado:
+            self.amostras, self.tempo = [], 0.0
+            self._guardar(p, 0.0)
+
+    def _guardar(self, p, t):
+        self.amostras.append((t, p.x, p.z, p.vel * 3.6, p.acel, p.freio, p.marcha, p.rpm, p.combustivel))
+
+    def _fechar_pendente(self, p):
+        v = self.pendente
+        if not v:
+            return
+        saindo = p.carregando or not p.na_pista
+        if p.ultima == v["ultima_antes"] and p.id < v["limite"] and not saindo:
+            return               # o tempo oficial ainda não chegou
+        self.pendente = None
+        oficial = p.ultima / 1000
+        if v["numero"] < 1 or oficial <= 0:
+            return
+        amostras = v["amostras"]
+        sobra = v["tempo"] - oficial
+        largada = amostras[0][3] < 10  # começou parado, não lançado
+        if largada and sobra > self.TOLERANCIA:
+            # O carro fica parado no grid antes de o cronômetro andar.
+            parado = [a for a in amostras if a[0] < sobra - self.TOLERANCIA]
+            if any(a[3] > 5 for a in parado):
+                return
+            amostras = [(a[0] - sobra,) + a[1:] for a in amostras if a[0] >= sobra]
+        elif abs(sobra) > self.TOLERANCIA:
+            return
+        if len(amostras) < QUADROS * 5:
+            return
+        ajuste = oficial / amostras[-1][0]
+        self.ao_completar({"numero": v["numero"], "carro": v["carro"], "tempo_ms": p.ultima, "largada": largada,
+                           "amostras": [(a[0] * ajuste,) + a[1:] for a in amostras]})
+
+
+# ---------- rede ----------
+
+class Receptor(threading.Thread):
+    """Pede a telemetria ao PS5 uma vez por segundo e entrega os pacotes ao separador."""
+
+    def __init__(self, separador, porta_ps5=PORTA_PS5, porta_local=PORTA_LOCAL):
+        super().__init__(daemon=True)
+        self.separador = separador
+        self.porta_ps5 = porta_ps5
+        self.ip = None
+        self.erro = None
+        self.atual = None
+        self.recebido_em = 0.0
+        self.parar = threading.Event()
+        self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        self.sock.settimeout(0.5)
+        try:
+            self.sock.bind(("0.0.0.0", porta_local))
+        except OSError:
+            self.sock.close()
+            raise
+
+    def recebendo(self):
+        return time.monotonic() - self.recebido_em < 3
+
+    def run(self):
+        proximo = 0.0
+        ip = None
+        while not self.parar.is_set():
+            if ip != self.ip:
+                ip, proximo = self.ip, 0.0
+                self.separador.descartar()
+            agora = time.monotonic()
+            if ip and agora >= proximo:
+                proximo = agora + 1
+                try:
+                    self.sock.sendto(b"A", (ip, self.porta_ps5))
+                    self.erro = None
+                except OSError as e:
+                    self.erro = f"Não consegui falar com {ip}: {e.strerror or e}"
+            try:
+                dados, origem = self.sock.recvfrom(4096)
+            except OSError:  # inclui o tempo esgotado
+                continue
+            if origem[0] != ip:
+                continue
+            claro = decifrar(dados)
+            if claro:
+                self.atual = ler(claro)
+                self.recebido_em = time.monotonic()
+                self.separador.receber(self.atual)
+        self.sock.close()

@@ -1,0 +1,152 @@
+"""Alinha voltas ao traçado da pista e compara duas voltas metro a metro."""
+import math
+from bisect import bisect_right
+
+PASSO = 5.0  # metros entre os pontos do traçado de referência
+
+
+def tracado(amostras):
+    """Pontos (x, z) a cada PASSO metros ao longo da volta."""
+    pontos = [(amostras[0][1], amostras[0][2])]
+    falta = PASSO
+    ax, az = pontos[0]
+    for a in amostras[1:]:
+        x, z = a[1], a[2]
+        d = math.hypot(x - ax, z - az)
+        while d >= falta:
+            f = falta / d
+            ax, az = ax + (x - ax) * f, az + (z - az) * f
+            pontos.append((ax, az))
+            d -= falta
+            falta = PASSO
+        falta -= d
+        ax, az = x, z
+    return pontos
+
+
+def _no_segmento(x, z, a, b):
+    dx, dz = b[0] - a[0], b[1] - a[1]
+    n = dx * dx + dz * dz
+    f = 0.0 if n == 0 else max(0.0, min(1.0, ((x - a[0]) * dx + (z - a[1]) * dz) / n))
+    return f, math.hypot(x - a[0] - f * dx, z - a[1] - f * dz)
+
+
+def projetar(amostras, pista):
+    """Distância de cada amostra ao longo do traçado e seu afastamento lateral."""
+    s, afast = [], []
+    i, maior = 0, 0.0
+    ultimo = len(pista) - 2
+    for a in amostras:
+        x, z = a[1], a[2]
+        melhor = None
+        for alcance in (12, 80):  # só olha mais longe se o carro saiu do traçado
+            for k in range(max(0, i - 2), min(ultimo, i + alcance) + 1):
+                f, d = _no_segmento(x, z, pista[k], pista[k + 1])
+                if melhor is None or d < melhor[0]:
+                    melhor = (d, k, f)
+            if melhor[0] < 30:
+                break
+        d, i, f = melhor
+        maior = max(maior, (i + f) * PASSO)
+        s.append(maior)
+        afast.append(d)
+    return s, afast
+
+
+def mesma_pista(amostras, pista, largada):
+    """Devolve as distâncias se a volta foi neste traçado e neste sentido; senão, None."""
+    comprimento = (len(pista) - 1) * PASSO
+    andou = sum(math.hypot(b[1] - a[1], b[2] - a[2]) for a, b in zip(amostras, amostras[1:]))
+    sobra = andou - comprimento
+    if sobra < -0.06 * comprimento or sobra > 0.06 * comprimento + (600 if largada else 0):
+        return None
+    s, afast = projetar(amostras, pista)
+    if largada:  # o grid fica antes da linha: esse pedaço não conta
+        afast = [d for d, m in zip(afast, s) if m > 0]
+    if s[-1] < 0.97 * comprimento or sorted(afast)[int(len(afast) * 0.95)] > 30:
+        return None
+    return s
+
+
+def _em(eixo, valores, ponto):
+    i = bisect_right(eixo, ponto)
+    if i <= 0:
+        return valores[0]
+    if i >= len(eixo):
+        return valores[-1]
+    vao = eixo[i] - eixo[i - 1]
+    f = (ponto - eixo[i - 1]) / vao if vao else 0
+    return valores[i - 1] + (valores[i] - valores[i - 1]) * f
+
+
+def _na_grade(v, grade, comprimento):
+    # Cada volta cruza a chegada no seu tempo oficial, sem depender do último ponto medido.
+    eixo = v["s"][:-1] + [max(comprimento, v["s"][-1])]
+    saida = {c: [round(_em(eixo, v[c], g), 1) for g in grade] for c in ("vel", "acel", "freio", "rpm")}
+    saida["marcha"] = [v["marcha"][min(bisect_right(eixo, g), len(eixo)) - 1] if g > 0 else v["marcha"][0]
+                       for g in grade]
+    saida["t"] = [_em(eixo, v["t"], g) for g in grade]
+    return saida
+
+
+def curvas(vel, queda=12):
+    """Índices dos pontos mais lentos de cada curva: quedas de velocidade de pelo menos `queda` km/h."""
+    achadas = []
+    topo = fundo = 0
+    descendo = False
+    for i, v in enumerate(vel):
+        if descendo:
+            if v < vel[fundo]:
+                fundo = i
+            elif v > vel[fundo] + queda:
+                achadas.append(fundo)
+                descendo, topo = False, i
+        elif v > vel[topo]:
+            topo = i
+        elif v < vel[topo] - queda:
+            descendo, fundo = True, i
+    return achadas
+
+
+def _freada(grade, freio, inicio, apice):
+    """Onde o piloto começou a frear para a curva, ou None."""
+    for i in range(inicio, apice + 1):
+        if freio[i] > 10:
+            return grade[i]
+    return None
+
+
+def comparar(a, b, pista):
+    """Compara a volta `a` com a referência `b`. Diferença positiva: `a` está perdendo tempo."""
+    comprimento = (len(pista) - 1) * PASSO
+    n = max(200, min(1200, int(comprimento / PASSO)))
+    grade = [comprimento * i / (n - 1) for i in range(n)]
+    ga, gb = _na_grade(a, grade, comprimento), _na_grade(b, grade, comprimento)
+    dif = [x - y for x, y in zip(ga["t"], gb["t"])]
+
+    apices = curvas(gb["vel"])
+    limites = [0]
+    for p, q in zip(apices, apices[1:]):
+        limites.append(max(range(p, q + 1), key=lambda i: gb["vel"][i]))
+    limites.append(n - 1)
+    trechos = []
+    for k, ap in enumerate(apices):
+        i, f = limites[k], limites[k + 1]
+        fa, fb = (_freada(grade, g["freio"], i, ap) for g in (ga, gb))
+        trechos.append({
+            "inicio": round(grade[i], 1), "apice": round(grade[ap], 1), "fim": round(grade[f], 1),
+            "dif": round(dif[f] - (dif[i] if k else 0), 3),
+            "vmin_a": min(ga["vel"][i:f + 1]), "vmin_b": min(gb["vel"][i:f + 1]),
+            "freada": None if fa is None or fb is None else round(fa - fb),
+        })
+    for g in (ga, gb):
+        g["t"] = [round(t, 3) for t in g["t"]]
+    return {"s": [round(g, 1) for g in grade], "a": ga, "b": gb, "dif": [round(d, 3) for d in dif],
+            "curvas": trechos, "comprimento": comprimento,
+            "mapa": [[round(_em_lista(pista, g / PASSO, 0), 1), round(_em_lista(pista, g / PASSO, 1), 1)]
+                     for g in grade]}
+
+
+def _em_lista(pista, posicao, eixo):
+    i = min(int(posicao), len(pista) - 2)
+    return pista[i][eixo] + (pista[i + 1][eixo] - pista[i][eixo]) * (posicao - i)
