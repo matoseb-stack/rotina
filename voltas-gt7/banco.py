@@ -131,6 +131,13 @@ class Banco:
                            self.con.execute("SELECT id,nome FROM carro")},
             }
 
+    def melhor_antes(self, ident):
+        """Melhor volta anterior na mesma pista e com o mesmo carro, ou None."""
+        with self.trava:
+            r = self._um("SELECT o.id, o.tempo_ms FROM volta v JOIN volta o ON o.pista=v.pista AND o.carro=v.carro "
+                         "AND o.id<v.id WHERE v.id=? ORDER BY o.tempo_ms LIMIT 1", ident)
+            return (r["id"], r["tempo_ms"]) if r else None
+
     def comparar(self, a, b):
         with self.trava:
             va, vb = (self._um("SELECT pista,dados FROM volta WHERE id=?", i) for i in (a, b))

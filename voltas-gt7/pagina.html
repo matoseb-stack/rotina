@@ -75,6 +75,12 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 .vazio li{margin-bottom:8px}
 #erro{grid-column:1/-1;color:var(--ruim);width:100%;margin:0}
 #erro:empty{display:none}
+#radio{border-top:1px solid var(--linha);padding:10px 16px 12px}
+#radio h2{font-size:15px;margin:0 0 6px}
+#falas{list-style:none;margin:0 0 8px;padding:0;max-height:150px;overflow:auto;font-size:14px}
+#falas li{padding:3px 0}#falas time{color:var(--fraca);font-size:13px;margin-right:6px}#falas .u{font-weight:600}
+.opcoes{display:flex;flex-wrap:wrap;gap:6px 16px;align-items:center;font-size:13px}
+.opcoes input[type=number]{width:72px;min-height:32px;padding:2px 8px}.opcoes input[type=checkbox]{min-height:0;accent-color:var(--a)}
 [hidden]{display:none!important}
 @media(max-width:1180px){.grade{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:800px){html,body{height:auto}body{display:block}aside{border:0}#lista{max-height:45vh}main{overflow:visible}}
@@ -96,6 +102,10 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
     <select id="ordem" aria-label="Ordem"><option value="recentes">Mais recentes primeiro</option><option value="rapidas">Mais rápidas primeiro</option></select>
   </div>
   <div id="lista"><table><thead><tr><th>Volta</th><th class="n">Tempo</th><th class="n">Para a melhor</th><th>Comparar</th></tr></thead><tbody></tbody></table></div>
+  <section id="radio"><h2>Engenheiro</h2><ul id="falas" aria-live="polite"></ul>
+    <div class="opcoes"><label><input type="checkbox" id="voz"> Falar em voz alta</label>
+      <label title="Só para corridas por tempo. Zero desliga.">Corrida por tempo: <input type="number" id="duracao" min="0" max="1440"> min</label></div>
+    <p class="ajuda" id="avisoradio"></p></section>
 </aside>
 <main>
   <section id="vazio" class="vazio" hidden>
@@ -266,6 +276,15 @@ function mapa(){
   $('lmapa').textContent=so?'O traço curto marca a linha de chegada.':'Azul: trechos em que sua volta foi mais rápida. Laranja: a referência foi mais rápida.';
 }
 
+let fala=-1;
+function radio(r){
+  const u=r.mensagens.at(-1)?.n??0;
+  if(u!==fala){fala=u;$('falas').replaceChildren(...r.mensagens.length?r.mensagens.slice().reverse().map(m=>el('li',{className:m.urgente?'u':''},
+    el('time',{textContent:new Date(m.hora*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}),m.texto)):[el('li',{textContent:'Em silêncio até você entrar na pista.'})])}
+  $('voz').checked=r.voz&&r.tem_voz;$('voz').disabled=!r.tem_voz;
+  if(meu($('duracao')))$('duracao').value=r.duracao;
+  $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, instale: sudo apt-get install -y espeak-ng',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.')].filter(Boolean).join(' ');
+}
 const meu=f=>document.activeElement!==f;
 async function vigiar(){
   try{
@@ -274,6 +293,7 @@ async function vigiar(){
     $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(v.na_pista?`Gravando · volta ${Math.max(0,v.volta)} · ${v.vel} km/h`:'Conectado ao GT7, fora da pista'):e.ip?'Esperando o Gran Turismo 7…':'Informe o IP do PS5');
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
     $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
+    radio(e.radio);
     if(e.erro)erro(e.erro);
     if(novas!==e.novas){const seguir=novas!=null&&!fixa&&(a==null||a===dados.voltas[0]?.id);novas=e.novas;await recarregar(seguir)}
   }catch(x){$('vivo').className='';$('vivo').lastChild.textContent='O programa foi encerrado. Abra de novo pelo menu.'}
@@ -281,6 +301,8 @@ async function vigiar(){
 }
 $('ip').oninput=()=>{$('ip').dataset.sujo=1};
 $('fip').onsubmit=tentar(async()=>{await api('ip',{ip:$('ip').value});delete $('ip').dataset.sujo;$('ip').blur()});
+$('voz').onchange=tentar(()=>api('radio',{voz:$('voz').checked}));
+$('duracao').onchange=tentar(()=>api('radio',{duracao:+$('duracao').value}));
 $('pista').onchange=tentar(async()=>{$('carro').value='todos';filtros();a=b=null;fixa=false;await escolher()});
 $('carro').onchange=tentar(async()=>{a=b=null;fixa=false;await escolher()});
 $('ordem').onchange=listar;
