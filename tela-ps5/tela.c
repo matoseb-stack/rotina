@@ -13,6 +13,7 @@
 #include <libavutil/hwcontext.h>
 
 #include <fcntl.h>
+#include <stdarg.h>
 #include <stdio.h>
 #include <string.h>
 #include <sys/stat.h>
@@ -44,6 +45,19 @@ typedef struct
 	uint32_t evento;
 	SDL_atomic_t quadro_pendente;
 } Tela;
+
+// Mostra um erro. Aberto pelo menu não há terminal: aí vai numa janela.
+static void erro(const char *formato, ...)
+{
+	char texto[512];
+	va_list args;
+	va_start(args, formato);
+	vsnprintf(texto, sizeof(texto), formato, args);
+	va_end(args);
+	fprintf(stderr, "%s\n", texto);
+	if(!isatty(STDERR_FILENO))
+		SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Tela do PS5", texto, NULL);
+}
 
 /* ---------- chaves do pareamento ---------- */
 
@@ -171,13 +185,13 @@ static int parear(ChiakiLog *log, const char *ip, const char *conta, const char 
 
 /* ---------- avisos das threads do chiaki para a janela ---------- */
 
-static void avisar(Tela *t, int codigo, intptr_t valor)
+static bool avisar(Tela *t, int codigo, intptr_t valor)
 {
 	SDL_Event ev = { 0 };
 	ev.type = t->evento;
 	ev.user.code = codigo;
 	ev.user.data1 = (void *)valor;
-	SDL_PushEvent(&ev);
+	return SDL_PushEvent(&ev) == 1;
 }
 
 static void ao_ter_quadro(ChiakiFfmpegDecoder *dec, void *dado)
@@ -185,7 +199,8 @@ static void ao_ter_quadro(ChiakiFfmpegDecoder *dec, void *dado)
 	(void)dec;
 	Tela *t = dado;
 	if(SDL_AtomicCAS(&t->quadro_pendente, 0, 1)) // um aviso por vez: a janela sempre pega o mais novo
-		avisar(t, AVISO_QUADRO, 0);
+		if(!avisar(t, AVISO_QUADRO, 0))
+			SDL_AtomicSet(&t->quadro_pendente, 0); // fila cheia: sem isto a imagem congelaria para sempre
 }
 
 static void ao_evento(ChiakiEvent *ev, void *dado)
@@ -346,24 +361,30 @@ static void explicar_fim(ChiakiQuitReason motivo)
 			return;
 		case CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_SHUTDOWN:
 		case CHIAKI_QUIT_REASON_STREAM_CONNECTION_REMOTE_DISCONNECTED:
-			fprintf(stderr, "O PS5 encerrou a transmissão.\n");
+			erro("O PS5 encerrou a transmissão.");
 			return;
 		case CHIAKI_QUIT_REASON_SESSION_REQUEST_CONNECTION_REFUSED:
 		case CHIAKI_QUIT_REASON_SESSION_REQUEST_UNKNOWN:
-			fprintf(stderr, "Não conectei. Confira se o PS5 está ligado, se o Uso Remoto está ativado e se o IP "
-				"não mudou.\nSe o IP mudou: tela-ps5 --ip NOVO_IP\n");
+			erro("Não conectei. Confira se o PS5 está ligado, se o Uso Remoto está ativado e se o IP "
+				"não mudou.\nSe o IP mudou: tela-ps5 --ip NOVO_IP");
 			return;
 		case CHIAKI_QUIT_REASON_SESSION_REQUEST_RP_IN_USE:
-			fprintf(stderr, "Outro aparelho já está usando o Uso Remoto deste PS5.\n");
+			erro("Outro aparelho já está usando o Uso Remoto deste PS5.");
 			return;
 		default:
-			fprintf(stderr, "A transmissão caiu: %s\n", chiaki_quit_reason_string(motivo));
+			erro("A transmissão caiu: %s", chiaki_quit_reason_string(motivo));
 	}
 }
 
 static void pedir_senha(Tela *t, bool errada)
 {
 	char linha[32];
+	if(!isatty(STDIN_FILENO))
+	{
+		erro("Seu usuário no PS5 tem senha. Abra um terminal e rode: tela-ps5");
+		chiaki_session_stop(&t->sessao);
+		return;
+	}
 	printf("%sSenha de 4 números do seu usuário no PS5: ", errada ? "Senha errada. " : "");
 	fflush(stdout);
 	if(!fgets(linha, sizeof(linha), stdin))
@@ -449,7 +470,7 @@ static int assistir(ChiakiLog *log, const Pareamento *p, bool hd, bool fps30, bo
 	ChiakiErrorCode err = chiaki_session_init(&t.sessao, &info, &t.log);
 	if(err != CHIAKI_ERR_SUCCESS)
 	{
-		fprintf(stderr, "Endereço do PS5 inválido (%s): %s\n", p->ip, chiaki_error_string(err));
+		erro("Endereço do PS5 inválido (%s): %s", p->ip, chiaki_error_string(err));
 		goto fim_video;
 	}
 	chiaki_opus_decoder_init(&t.audio, &t.log);
@@ -537,8 +558,8 @@ int main(int argc, char **argv)
 
 	if(!carregar(&p))
 	{
-		fprintf(stderr, "Este computador ainda não foi pareado.\n\n");
-		return ajuda(1);
+		erro("Este computador ainda não foi pareado com o PS5.\nNum terminal, rode: tela-ps5 parear IP CONTA PIN");
+		return 1;
 	}
 	if(ip)
 		snprintf(p.ip, sizeof(p.ip), "%s", ip);

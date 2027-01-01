@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voltas GT7</title>
+<link rel="icon" href="data:,">
+<style>
+:root{color-scheme:light dark;
+--fundo:light-dark(#f4f4f2,#141414);--papel:light-dark(#fff,#191919);--tinta:light-dark(#191919,#efefef);
+--fraca:light-dark(#666,#9c9c9c);--linha:light-dark(#e3e3df,#2e2e2e);--grade:light-dark(#ededea,#262626);
+--a:light-dark(#257de0,#338ced);--b:light-dark(#f47230,#e76624);--sel:light-dark(#e6f0fc,#1d2b3a);
+--ruim:light-dark(#b3261e,#ff8a80)}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.45 Inter,"Noto Sans",system-ui,sans-serif;
+display:grid;grid-template:auto minmax(0,1fr)/minmax(330px,400px) minmax(0,1fr)}
+header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;
+background:var(--papel);border-bottom:1px solid var(--linha)}
+h1{font-size:19px;margin:0;font-weight:700}
+#vivo{display:flex;align-items:center;gap:8px;color:var(--fraca);flex:1}
+#vivo i{width:10px;height:10px;border-radius:50%;border:2px solid var(--fraca);flex:none}
+#vivo.sim i{background:var(--a);border-color:var(--a)}
+button,select,input{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--linha);border-radius:8px;
+padding:6px 12px;min-height:36px}
+button{cursor:pointer}button:hover{background:var(--grade)}
+:focus-visible{outline:2px solid var(--a);outline-offset:1px}
+#ip{width:150px}
+aside{display:flex;flex-direction:column;border-right:1px solid var(--linha);background:var(--papel);overflow:hidden}
+.filtros{display:grid;grid-template-columns:1fr auto;gap:8px;padding:12px 16px;border-bottom:1px solid var(--linha)}
+.filtros select{width:100%}
+#lista{overflow:auto;flex:1}
+table{border-collapse:collapse;width:100%;font-variant-numeric:tabular-nums}
+th{font-weight:500;color:var(--fraca);text-align:left;font-size:13px}
+th,td{padding:7px 8px;border-bottom:1px solid var(--linha)}
+#lista th{position:sticky;top:0;background:var(--papel);z-index:1}
+#lista th:first-child,#lista td:first-child{padding-left:16px}
+.n{text-align:right}
+#lista tbody tr{cursor:pointer}
+#lista tbody tr:hover{background:var(--grade)}
+#lista tr.ea{background:var(--sel)}
+#lista td:first-child small{display:block;color:var(--fraca);font-size:13px}
+.t{font-weight:600;background:none;border:0;padding:0;min-height:0}
+button.t:hover{background:none;text-decoration:underline}
+.marca{min-height:30px;padding:2px 8px;font-size:13px}
+.marca[aria-pressed=true]{border-color:var(--b);box-shadow:inset 0 0 0 1px var(--b)}
+main{overflow:auto;padding:16px}
+.topo{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;margin-bottom:12px}
+.volta{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center}
+.volta::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--c)}
+.volta b{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.volta span{grid-column:2;color:var(--fraca);font-size:13px}
+#dif{font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.acoes{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
+.acoes a{color:inherit;text-decoration:none;border:1px solid var(--linha);border-radius:8px;padding:6px 12px;background:var(--papel)}
+.painel{background:var(--papel);border:1px solid var(--linha);border-radius:10px;padding:12px}
+.grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:12px;align-items:start}
+.lado{display:grid;gap:12px}
+svg{display:block;width:100%}
+#graficos{position:relative;touch-action:pan-y;user-select:none;cursor:crosshair}
+.g h3{font-size:13px;font-weight:500;color:var(--fraca);margin:8px 0 2px}
+text{font-size:12px;fill:var(--fraca)}
+.l{fill:none;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
+#dica{position:absolute;pointer-events:none;background:var(--papel);border:1px solid var(--linha);border-radius:8px;
+padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
+#dica table{width:auto}#dica td,#dica th{border:0;padding:1px 6px}
+#dica th i{display:inline-block;width:14px;height:3px;background:var(--c);vertical-align:middle}
+#dica td{text-align:right}#dica td:first-child{text-align:left;color:var(--fraca)}
+.ajuda{color:var(--fraca);font-size:13px;margin:8px 0 0}
+#curvas{overflow:auto;max-height:420px}
+#curvas td,#curvas th{padding:5px 6px;font-size:13px}
+#curvas tbody tr{cursor:pointer}#curvas tbody tr:hover{background:var(--grade)}
+.vazio{max-width:56ch;margin:8vh auto;padding:0 16px}
+.vazio h2{font-size:26px;line-height:1.15;margin:0 0 12px}
+.vazio li{margin-bottom:8px}
+#erro{grid-column:1/-1;color:var(--ruim);width:100%;margin:0}
+#erro:empty{display:none}
+[hidden]{display:none!important}
+@media(max-width:1180px){.grade{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:800px){html,body{height:auto}body{display:block}aside{border:0}#lista{max-height:45vh}main{overflow:visible}}
+</style>
+</head>
+<body>
+<header>
+  <h1>Voltas GT7</h1>
+  <div id="vivo" role="status"><i></i><span>Abrindo…</span></div>
+  <form id="fip"><label for="ip">IP do PS5</label> <input id="ip" inputmode="decimal" placeholder="192.168.0.50"> <button>Salvar</button></form>
+  <button id="tela" hidden>Ver tela do PS5</button>
+  <button id="encerrar">Encerrar</button>
+  <p id="erro" role="alert"></p>
+</header>
+<aside>
+  <div class="filtros">
+    <select id="pista" aria-label="Pista"></select><button data-nomear="pista">Renomear</button>
+    <select id="carro" aria-label="Carro"></select><button data-nomear="carro">Renomear</button>
+    <select id="ordem" aria-label="Ordem"><option value="recentes">Mais recentes primeiro</option><option value="rapidas">Mais rápidas primeiro</option></select>
+  </div>
+  <div id="lista"><table><thead><tr><th>Volta</th><th class="n">Tempo</th><th class="n">Para a melhor</th><th>Comparar</th></tr></thead><tbody></tbody></table></div>
+</aside>
+<main>
+  <section id="vazio" class="vazio" hidden>
+    <h2>Dirija, e cada volta aparece aqui</h2>
+    <ol>
+      <li>Deixe o PS5 e este computador na mesma rede.</li>
+      <li>Escreva o IP do PS5 no alto da página. No console: Configurações, Rede, Status da conexão.</li>
+      <li>Entre na pista no Gran Turismo 7. Uma volta é salva quando você cruza a linha de chegada.</li>
+    </ol>
+  </section>
+  <section id="analise" hidden>
+    <div class="topo">
+      <div class="volta" style="--c:var(--a)"><b id="ta"></b><span id="da"></span></div>
+      <div class="volta" style="--c:var(--b)"><b id="tb"></b><span id="db"></span></div>
+      <div><div id="dif"></div><span class="ajuda" id="difx"></span></div>
+      <div class="acoes"><button id="inteira" hidden>Ver a volta inteira</button><a id="csv">Baixar CSV</a><button id="apagar">Apagar volta</button></div>
+    </div>
+    <div class="grade">
+      <div class="painel"><div id="graficos"></div>
+        <p class="ajuda">Passe o mouse para ler os valores. Arraste para aproximar um trecho e clique duas vezes para voltar.</p></div>
+      <div class="lado">
+        <div class="painel"><svg id="mapa" role="img" aria-label="Mapa da pista"></svg>
+          <p class="ajuda" id="lmapa"></p></div>
+        <div class="painel" id="pcurvas"><div id="curvas"><table><thead><tr><th>Curva</th><th class="n">Diferença</th><th class="n">Mínima</th><th class="n">Referência</th><th class="n">Freada</th></tr></thead><tbody></tbody></table></div>
+          <p class="ajuda">Mínima em km/h. Freada: metros depois (+) ou antes (−) da referência.</p></div>
+      </div>
+    </div>
+  </section>
+</main>
+<script>
+{
+const $=i=>document.getElementById(i);
+const el=(t,p={},...f)=>{const e=document.createElement(t);for(const k in p)k in e?e[k]=p[k]:e.setAttribute(k,p[k]);e.append(...f);return e};
+const sv=(t,p={},x)=>{const e=document.createElementNS('http://www.w3.org/2000/svg',t);for(const k in p)e.setAttribute(k,p[k]);if(x!=null)e.textContent=x;return e};
+const num=(v,c=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFractionDigits:c});
+const tempo=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')},${String(ms%1000).padStart(3,'0')}`;
+const sinal=(v,c=0)=>{const r=+v.toFixed(c);return(r>0?'+':r<0?'−':'')+num(Math.abs(r),c)};
+const quando=s=>new Date(s*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+const erro=m=>{$('erro').textContent=m||''};
+let dados={voltas:[],pistas:{},carros:{}},a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
+
+async function api(rota,corpo){
+  const r=await fetch('/api/'+rota,corpo?{method:'POST',headers:{'X-Voltas':'1'},body:JSON.stringify(corpo)}:{});
+  const j=await r.json();
+  if(!r.ok)throw Error(j.erro||'Algo deu errado');
+  return j;
+}
+const tentar=f=>async e=>{e?.preventDefault?.();try{erro();await f(e)}catch(x){erro(x.message)}};
+const volta=i=>dados.voltas.find(v=>v.id===i);
+const grupo=()=>dados.voltas.filter(v=>v.pista==$('pista').value&&($('carro').value==='todos'||v.carro==$('carro').value));
+const melhorDe=l=>l.reduce((m,v)=>!m||v.tempo_ms<m.tempo_ms?v:m,null);
+
+function opcoes(s,lista,valor){s.replaceChildren(...lista.map(([v,t])=>el('option',{value:v,textContent:t})));if(lista.some(([v])=>v==valor))s.value=valor}
+function filtros(pista){
+  const pistas=[...new Set(dados.voltas.map(v=>v.pista))];
+  opcoes($('pista'),pistas.map(p=>[p,dados.pistas[p]]),pista??$('pista').value);
+  const carros=[...new Set(dados.voltas.filter(v=>v.pista==$('pista').value).map(v=>v.carro))];
+  opcoes($('carro'),[['todos','Todos os carros'],...carros.map(p=>[p,dados.carros[p]])],$('carro').value||'todos');
+}
+async function recarregar(seguir){
+  dados=await api('voltas');
+  const ha=dados.voltas.length>0;
+  $('vazio').hidden=ha;$('analise').hidden=!ha;
+  // Volta nova: acompanha o piloto só se ele já estava olhando a mais recente.
+  filtros(seguir&&ha?dados.voltas[0].pista:undefined);
+  if(seguir||!volta(a))a=null;
+  if(!volta(b)){b=null;fixa=false}
+  await escolher();
+}
+async function escolher(){
+  const g=grupo();
+  if(!g.some(v=>v.id===a))a=g[0]?.id??null;
+  if(!fixa||!g.some(v=>v.id===b)){fixa=false;b=(melhorDe(g.filter(v=>v.id!==a))||melhorDe(g))?.id??null}
+  listar();
+  if(a==null){c=null;$('analise').hidden=true;return}
+  const n=++pedido,r=await api(`comparar?a=${a}&b=${b}`);
+  if(n!==pedido)return;
+  c=r;mostrar();
+}
+function listar(){
+  const g=grupo(),m=melhorDe(g);
+  if($('ordem').value==='rapidas')g.sort((x,y)=>x.tempo_ms-y.tempo_ms);
+  $('lista').querySelector('tbody').replaceChildren(...g.slice(0,500).map(v=>{
+    const tr=el('tr',{className:v.id===a?'ea':''},
+      el('td',{},`Volta ${v.numero}${v.largada?' (largada)':''}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')})),
+      el('td',{className:'n'},el('button',{className:'t',textContent:tempo(v.tempo_ms),ariaLabel:`Analisar volta de ${tempo(v.tempo_ms)}`})),
+      el('td',{className:'n',textContent:v===m?'melhor':'+'+num((v.tempo_ms-m.tempo_ms)/1000,3)}),
+      el('td',{},el('button',{className:'marca',textContent:'Referência',ariaPressed:String(v.id===b),onclick:tentar(async e=>{e.stopPropagation();b=v.id;fixa=true;await escolher()})})));
+    tr.onclick=tentar(async()=>{a=v.id;await escolher()});
+    return tr}));
+}
+function mostrar(){
+  const va=volta(a),vb=volta(b),d=(va.tempo_ms-vb.tempo_ms)/1000;
+  $('analise').hidden=false;
+  const desc=v=>`${dados.carros[v.carro]}, ${quando(v.quando)}, máxima ${num(v.vmax)} km/h`;
+  $('ta').textContent=tempo(va.tempo_ms);$('da').textContent='Sua volta · '+desc(va);
+  $('tb').textContent=tempo(vb.tempo_ms);$('db').textContent='Referência · '+desc(vb);
+  $('dif').textContent=a===b?'':sinal(d,3)+' s';
+  $('difx').textContent=a===b?'Dê mais uma volta para comparar':d>0?'mais lenta que a referência':d<0?'mais rápida que a referência':'empate';
+  $('csv').href='/api/csv?id='+a;
+  zoom=null;
+  $('pcurvas').hidden=a===b||!c.curvas.length;
+  $('curvas').querySelector('tbody').replaceChildren(...c.curvas.map((k,i)=>el('tr',{onclick:()=>{zoom=[k.inicio,k.fim];desenhar()}},
+    el('td',{},el('button',{className:'t',textContent:i+1,ariaLabel:`Aproximar curva ${i+1}`})),el('td',{className:'n',textContent:sinal(k.dif,3)}),el('td',{className:'n',textContent:num(k.vmin_a)}),
+    el('td',{className:'n',textContent:num(k.vmin_b)}),el('td',{className:'n',textContent:k.freada==null?'–':sinal(k.freada)+(k.freada?' m':'')}))));
+  desenhar();mapa();
+}
+
+const E=46,D=10,indice=s=>{let i=0,f=c.s.length-1;while(i<f){const m=i+f>>1;c.s[m]<s?i=m+1:f=m}return i>0&&s-c.s[i-1]<c.s[i]-s?i-1:i};
+const medidas=[['Diferença (s): acima de zero, você está perdendo',90,'dif'],['Velocidade (km/h)',190,'vel'],['Acelerador (%)',70,'acel'],['Freio (%)',70,'freio'],['Marcha',70,'marcha']];
+let cursores=[],largura=0;
+function passos(mi,ma,n){const r=(ma-mi)/n||1,p=10**Math.floor(Math.log10(r)),q=[1,2,5,10].find(k=>k*p>=r)*p,s=[];for(let v=Math.ceil(mi/q)*q;v<=ma+1e-9;v+=q)s.push(+v.toFixed(6));return s}
+function desenhar(){
+  if(!c)return;
+  const cx=$('graficos'),w=largura=cx.clientWidth;if(!w)return;
+  const so=a===b,[z0,z1]=zoom||[0,c.comprimento],X=s=>E+(s-z0)/(z1-z0)*(w-E-D);
+  const i0=Math.max(0,indice(z0)-1),i1=Math.min(c.s.length-1,indice(z1)+1);
+  $('inteira').hidden=!zoom;cursores=[];cx.replaceChildren();
+  const uso=medidas.filter(m=>!(so&&m[2]==='dif'));
+  uso.forEach(([nome,h,k],q)=>{
+    const fim=q===uso.length-1,series=k==='dif'?[[c.dif,'--tinta']]:so?[[c.a[k],'--a']]:[[c.b[k],'--b'],[c.a[k],'--a']];
+    let mi=Infinity,ma=-Infinity;for(const[v]of series)for(let i=i0;i<=i1;i++){mi=Math.min(mi,v[i]);ma=Math.max(ma,v[i])}
+    if(k==='acel'||k==='freio'){mi=0;ma=100}else if(k==='marcha'){mi=0;ma+=.5}else if(k==='dif'){mi=Math.min(mi,0);ma=Math.max(ma,0);const f=Math.max(.05,(ma-mi)*.1);mi-=f;ma+=f}else{const f=(ma-mi)*.06||5;mi=Math.max(0,mi-f);ma+=f}
+    const Y=v=>h-4-(v-mi)/(ma-mi)*(h-8),g=sv('svg',{height:h+(fim?20:0),viewBox:`0 0 ${w} ${h+(fim?20:0)}`,role:'img','aria-label':nome});
+    const id='r'+q,cp=sv('clipPath',{id});cp.append(sv('rect',{x:E,y:0,width:w-E-D,height:h}));g.append(cp);
+    for(const v of passos(mi,ma,h>100?5:2)){g.append(sv('line',{x1:E,x2:w-D,y1:Y(v),y2:Y(v),stroke:k==='dif'&&v===0?'var(--fraca)':'var(--grade)'}),sv('text',{x:E-6,y:Y(v)+4,'text-anchor':'end'},k==='dif'?sinal(v,2).replace(/0$/,''):num(v)))}
+    if(k==='vel'&&!so)c.curvas.forEach((u,n)=>{const x=X(u.apice);if(x>E+6&&x<w-D-6)g.append(sv('text',{x,y:h-6,'text-anchor':'middle'},n+1))});
+    for(const[v,cor]of series){let p='';for(let i=i0;i<=i1;i++){const x=X(c.s[i]).toFixed(1),y=Y(v[i]).toFixed(1);p+=i===i0?`M${x} ${y}`:k==='marcha'?`H${x}V${y}`:`L${x} ${y}`}g.append(sv('path',{d:p,class:'l',stroke:`var(${cor})`,'clip-path':`url(#${id})`}))}
+    if(fim)for(const s of passos(z0,z1,Math.max(3,Math.floor(w/130)))){const x=X(s);g.append(sv('text',{x:Math.min(x,w-26),y:h+15,'text-anchor':'middle'},num(s)+' m'))}
+    const faixa=sv('rect',{y:0,height:h,fill:'var(--a)',opacity:.15,width:0}),cur=sv('line',{y1:0,y2:h,stroke:'var(--tinta)',visibility:'hidden'});
+    g.append(faixa,cur);cursores.push([cur,faixa]);
+    cx.append(el('div',{className:'g'},el('h3',{textContent:nome}),g));
+  });
+  cx.append(el('div',{id:'dica',hidden:true}));
+}
+const posS=e=>{const r=$('graficos').getBoundingClientRect(),[z0,z1]=zoom||[0,c.comprimento];return z0+Math.min(1,Math.max(0,(e.clientX-r.left-E)/(largura-E-D)))*(z1-z0)};
+const xDe=s=>{const[z0,z1]=zoom||[0,c.comprimento];return E+(s-z0)/(z1-z0)*(largura-E-D)};
+let inicio=null;
+function ler(s){
+  const i=indice(s),x=xDe(c.s[i]),so=a===b,d=$('dica');
+  for(const[l]of cursores){l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible')}
+  const cab=v=>el('th',{style:`--c:var(${v})`},el('i')),li=(n,k,u)=>el('tr',{},el('td',{textContent:n}),el('td',{},el('b',{textContent:num(c.a[k][i])+u})),...so?[]:[el('td',{textContent:num(c.b[k][i])+u})]);
+  d.replaceChildren(el('table',{},el('tr',{},el('td',{textContent:num(c.s[i])+' m'}),cab('--a'),...so?[]:[cab('--b')]),li('Velocidade','vel',''),li('Acelerador','acel','%'),li('Freio','freio','%'),li('Marcha','marcha',''),
+    ...so?[]:[el('tr',{},el('td',{textContent:'Diferença'}),el('td',{colSpan:2},el('b',{textContent:sinal(c.dif[i],3)+' s'})))]));
+  d.hidden=false;const l=d.offsetWidth;d.style.top='100px';d.style.left=(x+l+24>largura?x-l-14:x+14)+'px';
+  const p=$('carrinho');if(p){p.setAttribute('cx',c.mapa[i][0]);p.setAttribute('cy',c.mapa[i][1]);p.setAttribute('visibility','visible')}
+}
+const gr=$('graficos');
+gr.onpointerdown=e=>{if(c&&e.button===0){inicio=posS(e);gr.setPointerCapture(e.pointerId)}};
+gr.onpointermove=e=>{if(!c)return;const s=posS(e);ler(s);if(inicio!=null)for(const[,f]of cursores){const x=xDe(Math.min(s,inicio));f.setAttribute('x',x);f.setAttribute('width',xDe(Math.max(s,inicio))-x)}};
+gr.onpointerup=e=>{if(inicio==null)return;const s=posS(e),i=inicio;inicio=null;if(Math.abs(xDe(s)-xDe(i))>12&&Math.abs(s-i)>30){zoom=[Math.min(s,i),Math.max(s,i)];desenhar()}else for(const[,f]of cursores)f.setAttribute('width',0)};
+gr.onpointercancel=()=>{inicio=null;desenhar()};
+gr.onpointerleave=()=>{const d=$('dica');if(d)d.hidden=true;for(const[l]of cursores)l.setAttribute('visibility','hidden');$('carrinho')?.setAttribute('visibility','hidden')};
+gr.ondblclick=$('inteira').onclick=()=>{zoom=null;if(c)desenhar()};
+
+function mapa(){
+  const m=$('mapa'),xs=c.mapa.map(p=>p[0]),ys=c.mapa.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),l=Math.max(...xs)-x0,h=Math.max(...ys)-y0,t=Math.max(l,h),f=t*.07;
+  m.setAttribute('viewBox',`${x0-f} ${y0-f} ${l+2*f} ${h+2*f}`);m.style.maxHeight='340px';m.replaceChildren();
+  const linha=(i,j,cor,g)=>m.append(sv('path',{d:'M'+c.mapa.slice(i,j+1).map(p=>p.join(' ')).join('L'),class:'l',stroke:cor,style:`stroke-width:${g}`}));
+  linha(0,c.mapa.length-1,'var(--fraca)',3);
+  const so=a===b;
+  if(!so)for(const k of c.curvas)if(Math.abs(k.dif)>=.02)linha(indice(k.inicio),indice(k.fim),`var(${k.dif<0?'--a':'--b'})`,5);
+  if(!so)c.curvas.forEach((k,n)=>{const i=indice(k.apice),p=c.mapa[i],u=c.mapa[Math.max(0,i-3)],v=c.mapa[Math.min(c.mapa.length-1,i+3)],dx=v[0]-u[0],dy=v[1]-u[1],q=Math.hypot(dx,dy)||1;
+    m.append(sv('text',{x:p[0]-dy/q*t*.035,y:p[1]+dx/q*t*.035,'text-anchor':'middle','dominant-baseline':'central',style:`font-size:${t*.035}px`},n+1))});
+  const[p,q]=[c.mapa[0],c.mapa[3]],n=Math.hypot(q[0]-p[0],q[1]-p[1])||1,o=t*.022,ux=-(q[1]-p[1])/n*o,uy=(q[0]-p[0])/n*o;
+  m.append(sv('line',{x1:p[0]-ux,y1:p[1]-uy,x2:p[0]+ux,y2:p[1]+uy,stroke:'var(--tinta)','stroke-width':t*.008}),
+    sv('circle',{id:'carrinho',r:t*.016,fill:'var(--tinta)',stroke:'var(--papel)','stroke-width':t*.005,visibility:'hidden'}));
+  $('lmapa').textContent=so?'O traço curto marca a linha de chegada.':'Azul: trechos em que sua volta foi mais rápida. Laranja: a referência foi mais rápida.';
+}
+
+const meu=f=>document.activeElement!==f;
+async function vigiar(){
+  try{
+    const e=await api('estado'),v=e.vivo;
+    $('vivo').className=e.recebendo?'sim':'';
+    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(v.na_pista?`Gravando · volta ${Math.max(0,v.volta)} · ${v.vel} km/h`:'Conectado ao GT7, fora da pista'):e.ip?'Esperando o Gran Turismo 7…':'Informe o IP do PS5');
+    if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
+    $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
+    if(e.erro)erro(e.erro);
+    if(novas!==e.novas){const seguir=novas!=null&&!fixa&&(a==null||a===dados.voltas[0]?.id);novas=e.novas;await recarregar(seguir)}
+  }catch(x){$('vivo').className='';$('vivo').lastChild.textContent='O programa foi encerrado. Abra de novo pelo menu.'}
+  setTimeout(vigiar,1000);
+}
+$('ip').oninput=()=>{$('ip').dataset.sujo=1};
+$('fip').onsubmit=tentar(async()=>{await api('ip',{ip:$('ip').value});delete $('ip').dataset.sujo;$('ip').blur()});
+$('pista').onchange=tentar(async()=>{$('carro').value='todos';filtros();a=b=null;fixa=false;await escolher()});
+$('carro').onchange=tentar(async()=>{a=b=null;fixa=false;await escolher()});
+$('ordem').onchange=listar;
+for(const q of document.querySelectorAll('[data-nomear]'))q.onclick=tentar(async()=>{
+  const t=q.dataset.nomear;let id=$(t).value;
+  if(id==='todos')id=volta(a)?.carro;
+  if(!id)return;
+  const n=prompt(t==='pista'?'Nome da pista:':'Nome do carro:',dados[t+'s'][id]);
+  if(n!=null&&n.trim()){await api('nomear',{tipo:t,id:+id,nome:n});await recarregar()}});
+$('apagar').onclick=tentar(async()=>{const v=volta(a);if(v&&confirm(`Apagar a volta de ${tempo(v.tempo_ms)}? Não dá para desfazer.`)){await api('apagar',{id:a});await recarregar()}});
+$('tela').onclick=tentar(()=>api('tela',{}));
+$('encerrar').onclick=tentar(async()=>{if(confirm('Encerrar o Voltas GT7? As próximas voltas não serão gravadas.'))await api('encerrar',{})});
+new ResizeObserver(()=>{if($('graficos').clientWidth!==largura)desenhar()}).observe($('graficos'));
+vigiar();
+}
+</script>
+</body>
+</html>

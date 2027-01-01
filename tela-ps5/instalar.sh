@@ -15,6 +15,8 @@ if command -v apt-get >/dev/null; then
 	$SUDO apt-get install -y build-essential cmake git pkg-config python3-protobuf python3-setuptools \
 		protobuf-compiler libsdl2-dev libavcodec-dev libavformat-dev libavutil-dev libopus-dev libssl-dev \
 		libjson-c-dev libminiupnpc-dev libevent-dev libpsl-dev
+	# Intel: decodifica o vídeo na placa em vez do processador. Opcional.
+	$SUDO apt-get install -y intel-media-va-driver || true
 elif command -v dnf >/dev/null; then
 	$SUDO dnf install -y gcc gcc-c++ make cmake git pkgconf python3-protobuf python3-setuptools \
 		protobuf-compiler SDL2-devel 'pkgconfig(libavcodec)' 'pkgconfig(libavformat)' 'pkgconfig(libavutil)' \
@@ -43,6 +45,17 @@ cmake --build build/obra --target tela-ps5 -j"$(nproc)"
 
 install -Dm755 build/obra/tela-ps5 "$DESTINO/tela-ps5"
 install -Dm755 conta.py "$DESTINO/tela-ps5-conta"
+ATALHO="${XDG_DATA_HOME:-$HOME/.local/share}/applications/tela-ps5.desktop"
+mkdir -p "$(dirname "$ATALHO")"
+cat > "$ATALHO" <<FIM
+[Desktop Entry]
+Type=Application
+Name=Tela do PS5
+Comment=Mostra a tela do PS5 numa janela
+Exec="$DESTINO/tela-ps5"
+Icon=video-display
+Categories=Game;
+FIM
 echo
 echo "Instalado em $DESTINO"
 case ":$PATH:" in

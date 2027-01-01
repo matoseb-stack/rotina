@@ -33,6 +33,8 @@ Funciona em Ubuntu, Debian e Mint (`apt`), Fedora (`dnf`) e Arch (`pacman`). Só
 
 ## Usar
 
+Abra **Tela do PS5** no menu de programas ou rode:
+
 ```bash
 tela-ps5
 ```
@@ -48,6 +50,8 @@ tela-ps5
 Teclas: `F`, `F11` ou clique duplo para tela cheia; `Esc` ou `Q` para sair.
 
 Cabo de rede no PS5 e no computador reduz atraso e travadas.
+
+Para gravar e comparar suas voltas no Gran Turismo 7, veja o [Voltas GT7](../voltas-gt7).
 
 ## Limites
 
