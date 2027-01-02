@@ -3,6 +3,7 @@ from analise import PASSO, _em, _no_segmento
 
 ANTES = 5.0      # segundos antes da freada em que a dica é dita
 TARDE = 2.5      # com menos que isto não dá tempo de ouvir
+LONGE = 60       # metros: diferença maior ao soltar o freio é outra forma de fazer a curva, não trail braking
 MINIMO = 0.1     # segundos ganhos ou perdidos numa curva para valer um comentário
 
 
@@ -25,8 +26,17 @@ def dica(c):
         return None
     if c["freada"] is not None and abs(c["freada"]) >= 10:
         return f"freie uns {abs(c['freada'])} metros mais {'tarde' if c['freada'] < 0 else 'cedo'}"
+    solta, retoma = c.get("solta"), c.get("retoma")
+    if solta is not None and abs(solta) > LONGE:
+        solta = None
+    if solta is not None and solta <= -10:
+        return f"estenda o freio uns {-solta} metros, aliviando aos poucos até o ápice: é o trail braking"
+    if solta is not None and solta >= 15:
+        return f"solte o freio uns {solta} metros antes: o trail braking está longo demais"
     if c["vmin_a"] < c["vmin_b"] - 2:
-        return "leve mais velocidade"
+        return "leve mais velocidade até o ápice"
+    if retoma is not None and retoma >= 10:
+        return f"volte ao acelerador uns {retoma} metros antes na saída"
     return None
 
 

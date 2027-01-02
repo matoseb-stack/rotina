@@ -7,7 +7,9 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 - Grava sozinho cada volta completa: tempo, velocidade, acelerador, freio, marcha, giro e traçado.
 - Reconhece a pista pelo traçado. Você dá o nome uma vez.
 - Compara duas voltas metro a metro e mostra em que curva você ganhou ou perdeu tempo.
-- Recomenda o que melhorar, com base nas suas voltas e, se você pedir, na internet.
+- Recomenda o que melhorar, com base nas suas voltas, nas de outros pilotos e, se você pedir, na internet.
+- Fala a língua do automobilismo: trail braking, ápice, retomada e ponta-taco.
+- Abre no celular, pelo Wi-Fi de casa.
 - Tem uma aba para cada jogo.
 - Exporta qualquer volta em CSV.
 - Tem um engenheiro de corrida que fala com você durante a prova.
@@ -20,6 +22,7 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 | Gráficos, traçado e curva a curva | sim | sim | não |
 | Tempos de volta salvos | sozinho | sozinho | anotados na página |
 | Recomendações das suas voltas | curva a curva | curva a curva | só pela regularidade dos tempos |
+| Voltas de outros pilotos | por arquivo | o rival do Contra o Relógio, ou por arquivo | você anota o tempo |
 | Recomendações da internet | sim | sim | sim |
 | Posição e líder | com `--ia --ver-tela` | sim, com o nome dos pilotos | com `--ia --ver-tela` |
 
@@ -70,6 +73,34 @@ read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.l
 
 Ela só acontece quando você clica. É paga: até 4 pesquisas (US$ 0,01 cada) mais o texto lido e escrito. Vão para a
 Anthropic o jogo, a pista, o carro, seu melhor tempo e as médias por curva. Confira as dicas nas fontes: a IA pode errar.
+
+### Termos técnicos
+
+- **Trail braking:** o programa mede onde você solta o freio em cada curva. Se a volta mais rápida soltava mais perto do
+  ápice, ele diz quantos metros estender.
+- **Ponta-taco:** marque "Dirijo este carro com embreagem" (só no GT7). Ele conta as reduções feitas freando sem um toque
+  no acelerador e avisa no fim da volta. O jogo não informa o tipo de câmbio, por isso você marca.
+
+## Voltas de outros pilotos
+
+- **Gran Turismo 7:** em **Importar volta de outro piloto**, abra o CSV que um amigo baixou no TeleMatos dele, ou o arquivo
+  JSON de uma volta do [TRACE](https://github.com/ransh2014/gt7telemtrace) ou do
+  [GT7 Datalogger](https://github.com/jbhoorasingh/gt7-datalogger). O fantasma baixado do ranking do TRACE não serve:
+  ele vem sem o traçado da pista.
+- **F1:** no Contra o Relógio, escolha um rival na classificação do jogo. A volta dele é gravada quando você dá a sua.
+  Se você cruzar a linha antes dele, ela não é salva.
+- **ACC e Assetto Corsa:** escreva o nome do piloto ao anotar o tempo.
+
+Elas ficam na lista com o nome do piloto e nunca contam como a sua melhor volta.
+
+## No celular
+
+Clique em **Usar no celular** e abra no celular o endereço que aparece. No menu do navegador, escolha "Adicionar à tela
+inicial". O computador precisa ficar ligado, com o TeleMatos aberto, e no mesmo Wi-Fi.
+Marque "Falar neste celular" para ouvir o engenheiro por ele, com a tela acesa.
+
+O endereço tem um código: quem o tiver, na sua rede, pode ver e apagar voltas. **Desligar o acesso pelo celular** cancela
+o código. Use só numa rede de confiança, porque a conexão não é criptografada.
 
 ## Engenheiro de corrida
 
@@ -132,10 +163,11 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 - O GT7 não informa o nome da pista nem do carro, só o número do carro. Por isso você dá os nomes.
 - O GT7 também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
 - Só um programa por vez pode receber a telemetria. Não use junto com o antigo `engenheiro.py`.
-- Não há voltas de outros pilotos, como no Garage61.
+- Não há um banco público de voltas, como no Garage61: as de outros pilotos vêm por arquivo ou pelo rival do F1.
+- A gravação do rival do F1 segue a especificação do jogo, mas ainda não foi testada com o jogo real.
 
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais
 ```

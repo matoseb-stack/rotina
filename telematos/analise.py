@@ -116,6 +116,41 @@ def _freada(grade, freio, inicio, apice):
     return None
 
 
+def _solta(grade, freio, inicio, apice, fim):
+    """Onde o piloto largou o freio na freada principal da curva, ou None. Toques leves soltos não contam."""
+    i = max(range(inicio, apice + 1), key=lambda k: freio[k])
+    if freio[i] < 20:
+        return None
+    while i < fim and freio[i] > 5:
+        i += 1
+    return grade[i]
+
+
+def _retoma(grade, acel, apice, fim):
+    """Onde ele voltou a acelerar depois do ápice, ou None."""
+    for i in range(apice, fim + 1):
+        if acel[i] > 50:
+            return grade[i]
+    return None
+
+
+def reducoes(d):
+    """(reduções de marcha feitas freando, quantas delas sem um toque no acelerador)."""
+    total = sem = 0
+    ultima = 0
+    for i, m in enumerate(d["marcha"]):
+        if m < 1:                # passa pelo ponto morto
+            continue
+        if m < ultima and d["freio"][i] > 10:
+            total += 1
+            t = d["t"][i]
+            perto = [d["acel"][k] for k in range(max(0, i - 12), min(len(d["t"]), i + 9)) if abs(d["t"][k] - t) <= 0.4
+                     and d["freio"][k] > 5]  # antes de frear ele ainda está acelerando: não conta
+            sem += max(perto, default=0) <= 8
+        ultima = m
+    return total, sem
+
+
 def _trechos(vel):
     """(começo, ponto mais lento, fim) de cada curva, em índices da grade."""
     apices = curvas(vel)
@@ -141,6 +176,10 @@ def guia(v, pista):
          "freada": _freada(grade, g["freio"], i, ap)} for i, ap, f in _trechos(g["vel"])]}
 
 
+def _menos(x, y):
+    return None if x is None or y is None else round(x - y)
+
+
 def comparar(a, b, pista):
     """Compara a volta `a` com a referência `b`. Diferença positiva: `a` está perdendo tempo."""
     comprimento, grade = _grade(pista)
@@ -155,6 +194,8 @@ def comparar(a, b, pista):
             "dif": round(dif[f] - (dif[i] if k else 0), 3),
             "vmin_a": min(ga["vel"][i:f + 1]), "vmin_b": min(gb["vel"][i:f + 1]),
             "freada": None if fa is None or fb is None else round(fa - fb),
+            "solta": _menos(*(_solta(grade, g["freio"], i, ap, f) for g in (ga, gb))),
+            "retoma": _menos(*(_retoma(grade, g["acel"], ap, f) for g in (ga, gb))),
         })
     for g in (ga, gb):
         g["t"] = [round(t, 3) for t in g["t"]]

@@ -13,7 +13,7 @@ from telemetria import QUADROS, Pacote
 
 PORTA = 20777
 CABECALHO = struct.Struct("<HBBBBBQfIIBB")
-MOVIMENTO, SESSAO, VOLTAS, PARTICIPANTES, CARRO, SITUACAO = 0, 1, 2, 4, 6, 7
+MOVIMENTO, SESSAO, VOLTAS, PARTICIPANTES, CARRO, SITUACAO, RELOGIO = 0, 1, 2, 4, 6, 7, 14
 ESTAVEL = 1.5        # segundos numa posição para valer: lado a lado ela oscila
 CORRENDO, TERMINOU = 2, 3
 
@@ -48,10 +48,46 @@ def ler_volta(d, fmt, i):
                  d[b], d[b + 1], d[b + 2], bool(d[b + 5]), d[b + 12], d[b + 13])
 
 
+class Fantasma:
+    """Grava a volta do rival no Contra o Relógio. Ele larga junto com você a cada volta."""
+
+    def __init__(self, ao_completar):
+        self.ao_completar = ao_completar
+        self.oficial = 0         # tempo que o jogo informa para a volta dele
+        self.feita = None
+        self.meu, self.amostras = None, None
+
+    def receber(self, meu_ms, comprimento, distancia, amostra, resto):
+        antes, self.meu = self.meu, meu_ms
+        if antes is None or meu_ms < antes:     # começou outra volta
+            self.amostras = [] if meu_ms < 200 else None
+        am = self.amostras
+        if am is None or comprimento < 500 or self.feita == (self.oficial or True):
+            return
+        t = meu_ms / 1000
+        if am and t <= am[-1][0]:
+            return
+        if distancia < 0 or not (amostra[0] or amostra[1]) or t - (am[-1][0] if am else 0) > 0.5 or (
+                not am and distancia > 100):
+            self.amostras = None
+            return
+        fim = bool(am) and (distancia < self.longe - comprimento / 2 or distancia >= comprimento - 1)
+        self.longe = distancia
+        am.append((t,) + amostra + (0.0,))
+        if not fim:
+            return
+        self.amostras = None
+        tempo = self.oficial / 1000 if abs(self.oficial / 1000 - t) < 0.5 else t
+        self.feita = self.oficial or True
+        self.ao_completar({**resto, "numero": 0, "tempo_ms": round(tempo * 1000), "largada": False,
+                           "amostras": [(a[0] * tempo / t,) + a[1:] for a in am]})
+
+
 class TradutorF1:
     """Junta os pacotes de cada instante num `Pacote` igual ao do GT7 e acompanha os adversários."""
 
-    def __init__(self, ao_pacote, ao_placar, ao_trocar_sessao):
+    def __init__(self, ao_pacote, ao_placar, ao_trocar_sessao, ao_rival=None):
+        self.ao_rival = ao_rival
         self.ao_pacote, self.ao_placar, self.ao_trocar = ao_pacote, ao_placar, ao_trocar_sessao
         self.sessao = None
         self._limpar()
@@ -59,7 +95,8 @@ class TradutorF1:
     def _limpar(self):
         self.quadro, self.partes = None, {}
         self.total, self.corrida, self.pausado, self.assistindo = 0, False, False, False
-        self.pista = None
+        self.pista, self.comprimento = None, 0
+        self.fantasma = Fantasma(self.ao_rival) if self.ao_rival else None
         self.formula = 0
         self.nomes = {}
         self.combustivel = 0.0
@@ -89,6 +126,7 @@ class TradutorF1:
             self.corrida = d[o + 6] in fmt.corridas
             self.total = d[o + 3] if self.corrida else 0
             self.pista = PISTAS.get(struct.unpack_from("<b", d, o + 7)[0])
+            self.comprimento, = struct.unpack_from("<H", d, o + 4)
             self.formula = d[o + 8]
             self.pausado, self.assistindo = bool(d[o + 14]), bool(d[o + 15])
         elif tipo == PARTICIPANTES and len(d) >= CABECALHO.size + 1 + fmt.participante * fmt.carros:
@@ -97,6 +135,10 @@ class TradutorF1:
                 o = CABECALHO.size + 1 + i * fmt.participante + fmt.nome
                 nome = d[o:o + tam].split(b"\0")[0].decode("utf-8", "ignore").strip()
                 self.nomes[i] = None if not nome or nome.lower().startswith("player") else nome.title()
+        elif tipo == RELOGIO and self.fantasma:
+            tam = 25 if formato == 2026 else 24     # melhor da sessão, seu recorde e rival, nesta ordem
+            if len(d) >= CABECALHO.size + 3 * tam:
+                self.fantasma.oficial, = struct.unpack_from("<I", d, CABECALHO.size + 3 * tam - 22)
         elif tipo == SITUACAO:
             self.combustivel, = struct.unpack_from("<f", d, o + 5)
         elif tipo in (MOVIMENTO, VOLTAS, CARRO):
@@ -128,9 +170,22 @@ class TradutorF1:
                    self.total, 0, 0, pneus, minha.invalida, self.pista,
                    f"F{2 if self.formula == 2 else 1} {ano or formato % 100}")
         self.ao_pacote(p)
+        rival = v[CABECALHO.size + fmt.carros * fmt.volta + 1] if len(v) > CABECALHO.size + fmt.carros * fmt.volta + 1 else 255
+        if self.fantasma and rival < fmt.carros and rival != eu and not self.corrida and not self.pausado:
+            self._rival(fmt, m, c, v, eu, rival, p)
         if self.corrida and minha.resultado == CORRENDO and not self.pausado and tempo >= self.proximo:
             self._placar(fmt, v, eu, minha, tempo)
         return p
+
+    def _rival(self, fmt, m, c, v, eu, rival, p):
+        meu, = struct.unpack_from("<I", v, CABECALHO.size + eu * fmt.volta + 4)
+        distancia, = struct.unpack_from("<f", v, CABECALHO.size + rival * fmt.volta + fmt.distancia)
+        x, _, z = struct.unpack_from("<3f", m, CABECALHO.size + rival * fmt.movimento)
+        vel, acel, _, freio, _, marcha, rpm = struct.unpack_from("<HfffBbH", c, CABECALHO.size + rival * fmt.carro)
+        self.fantasma.receber(meu, self.comprimento, distancia,
+                              (x, z, float(vel), acel * 100, freio * 100, max(0, marcha), rpm),
+                              {"carro": p.carro, "nome_carro": p.nome_carro, "nome_pista": p.nome_pista,
+                               "piloto": self.nomes.get(rival) or "Rival"})
 
     def _placar(self, fmt, v, eu, minha, tempo):
         if minha.posicao != self.posicao:
@@ -165,11 +220,11 @@ class TradutorF1:
 
 
 class ReceptorF1(threading.Thread):
-    def __init__(self, separador, ao_placar, porta=PORTA):
+    def __init__(self, separador, ao_placar, porta=PORTA, ao_rival=None):
         super().__init__(daemon=True)
         self.atual, self.recebido_em, self.erro = None, 0.0, None
         self.parar = threading.Event()
-        self.tradutor = TradutorF1(separador.receber, ao_placar, separador.descartar)
+        self.tradutor = TradutorF1(separador.receber, ao_placar, separador.descartar, ao_rival)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.settimeout(0.5)
         try:

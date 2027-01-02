@@ -4,38 +4,42 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>TeleMatos</title>
-<link rel="icon" href="data:,">
+<link rel="icon" href="/icone.svg" type="image/svg+xml">
+<link rel="manifest" href="/app.webmanifest" crossorigin="use-credentials">
+<meta name="theme-color" content="#000000">
 <style>
 :root{color-scheme:light dark;
---fundo:light-dark(#f4f4f2,#141414);--papel:light-dark(#fff,#191919);--tinta:light-dark(#191919,#efefef);
---fraca:light-dark(#666,#9c9c9c);--linha:light-dark(#e3e3df,#2e2e2e);--grade:light-dark(#ededea,#262626);
---a:light-dark(#257de0,#338ced);--b:light-dark(#f47230,#e76624);--sel:light-dark(#e6f0fc,#1d2b3a);
---ruim:light-dark(#b3261e,#ff8a80)}
+--fundo:light-dark(#fff,#000);--papel:light-dark(#fff,#000);--tinta:light-dark(#000,#fff);
+--fraca:light-dark(#5c5c5c,#a3a3a3);--linha:light-dark(#d4d4d4,#333);--grade:light-dark(#ececec,#1f1f1f);
+--a:var(--tinta);--b:light-dark(#757575,#8f8f8f);
+--ta:linear-gradient(var(--a),var(--a));--tb:repeating-linear-gradient(90deg,var(--b) 0 5px,transparent 5px 8px);
+--num:ui-monospace,"DejaVu Sans Mono","Noto Sans Mono",monospace}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--fundo);color:var(--tinta);font:15px/1.45 Inter,"Noto Sans",system-ui,sans-serif;
 display:grid;grid-template:auto minmax(0,1fr)/minmax(330px,400px) minmax(0,1fr)}
 header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;
 background:var(--papel);border-bottom:1px solid var(--linha)}
-h1{font-size:19px;margin:0;font-weight:700}
+h1{font:700 20px var(--num);margin:0;letter-spacing:-.02em}
+.inv{background:var(--tinta);color:var(--papel)}
 #vivo{display:flex;align-items:center;gap:8px;color:var(--fraca);flex:1}
 #vivo i{width:10px;height:10px;border-radius:50%;border:2px solid var(--fraca);flex:none}
 #vivo.sim i{background:var(--a);border-color:var(--a)}
-button,select,input{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--linha);border-radius:8px;
+button,select,input{font:inherit;color:inherit;background:var(--papel);border:1px solid var(--linha);border-radius:0;
 padding:6px 12px;min-height:36px}
 button{cursor:pointer}button:hover{background:var(--grade)}
 :focus-visible{outline:2px solid var(--a);outline-offset:1px}
 #ip{width:150px}
 #jogos{display:flex;flex-wrap:wrap;gap:4px;width:100%;margin-bottom:-10px}
 #jogos button{border:0;border-bottom:3px solid transparent;border-radius:0;color:var(--fraca);padding:6px 12px}
-#jogos [aria-selected=true]{color:var(--tinta);border-color:var(--a);font-weight:600}
+#jogos [aria-selected=true]{color:var(--tinta);background:var(--tinta);color:var(--papel);font-weight:600}
 #rec,#anotar,#lidas{margin-bottom:12px}
 #lidas .painel{overflow:auto}
 #rec h2,#anotar h2{font-size:15px;margin:0 0 6px}
 #rec h3{font-size:13px;font-weight:500;color:var(--fraca);margin:12px 0 4px}
 #rec ul{margin:0;padding-left:20px;max-width:90ch}#rec li{margin-bottom:6px}
 #rec a{color:var(--a)}#rec small{display:block;font-size:13px}#rec small a{margin-right:12px}
-#rec code{display:block;overflow:auto;white-space:pre;padding:8px;background:var(--fundo);border-radius:8px;font-size:13px;user-select:all}
+#rec code{display:block;overflow:auto;white-space:pre;padding:8px;background:var(--grade);font-size:13px;user-select:all}
 .linha{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:10px}
 #anotar input{width:min(220px,100%)}#anotar #atempo{width:110px}
 aside{display:flex;flex-direction:column;border-right:1px solid var(--linha);background:var(--papel);overflow:hidden}
@@ -50,22 +54,24 @@ th,td{padding:7px 8px;border-bottom:1px solid var(--linha)}
 .n{text-align:right}
 #lista tbody tr{cursor:pointer}
 #lista tbody tr:hover{background:var(--grade)}
-#lista tr.ea{background:var(--sel)}
+#lista tr.ea,#lista tr.ea:hover{background:var(--tinta);color:var(--papel)}
+#lista tr.ea td:first-child small{color:inherit}#lista tr.ea .marca{color:var(--tinta)}
+.quem{font-weight:600}
 #lista td:first-child small{display:block;color:var(--fraca);font-size:13px}
 .t{font-weight:600;background:none;border:0;padding:0;min-height:0}
 button.t:hover{background:none;text-decoration:underline}
 .marca{min-height:30px;padding:2px 8px;font-size:13px}
-.marca[aria-pressed=true]{border-color:var(--b);box-shadow:inset 0 0 0 1px var(--b)}
+.marca[aria-pressed=true]{border:2px solid var(--tinta);font-weight:700}
 main{overflow:auto;padding:16px}
 .topo{display:flex;flex-wrap:wrap;gap:12px 32px;align-items:flex-end;margin-bottom:12px}
 .volta{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center}
-.volta::before{content:"";width:22px;height:3px;border-radius:2px;background:var(--c)}
-.volta b{font-size:24px;line-height:1.2;font-variant-numeric:tabular-nums}
+.volta::before{content:"";width:26px;height:3px;background:var(--c)}
+.volta b{font:700 26px/1.2 var(--num)}
 .volta span{grid-column:2;color:var(--fraca);font-size:13px}
-#dif{font-size:24px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+#dif{font:700 26px/1.2 var(--num)}
 .acoes{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
-.acoes a{color:inherit;text-decoration:none;border:1px solid var(--linha);border-radius:8px;padding:6px 12px;background:var(--papel)}
-.painel{background:var(--papel);border:1px solid var(--linha);border-radius:10px;padding:12px}
+.acoes a{color:inherit;text-decoration:none;border:1px solid var(--linha);padding:6px 12px;background:var(--papel)}
+.painel{background:var(--papel);border:1px solid var(--linha);padding:12px}
 .grade{display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,360px);gap:12px;align-items:start}
 .lado{display:grid;gap:12px}
 svg{display:block;width:100%}
@@ -73,10 +79,10 @@ svg{display:block;width:100%}
 .g h3{font-size:13px;font-weight:500;color:var(--fraca);margin:8px 0 2px}
 text{font-size:12px;fill:var(--fraca)}
 .l{fill:none;stroke-width:2;stroke-linejoin:round;vector-effect:non-scaling-stroke}
-#dica{position:absolute;pointer-events:none;background:var(--papel);border:1px solid var(--linha);border-radius:8px;
+#dica{position:absolute;pointer-events:none;background:var(--papel);border:1px solid var(--linha);
 padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 #dica table{width:auto}#dica td,#dica th{border:0;padding:1px 6px}
-#dica th i{display:inline-block;width:14px;height:3px;background:var(--c);vertical-align:middle}
+#dica th i{display:inline-block;width:18px;height:3px;background:var(--c);vertical-align:middle}
 #dica td{text-align:right}#dica td:first-child{text-align:left;color:var(--fraca)}
 .ajuda{color:var(--fraca);font-size:13px;margin:8px 0 0}
 #curvas{overflow:auto;max-height:420px}
@@ -85,7 +91,7 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 .vazio{max-width:56ch;margin:8vh auto;padding:0 16px}
 .vazio h2{font-size:26px;line-height:1.15;margin:0 0 12px}
 .vazio li{margin-bottom:8px}
-#erro{grid-column:1/-1;color:var(--ruim);width:100%;margin:0}
+#erro{grid-column:1/-1;background:var(--tinta);color:var(--papel);padding:8px 12px;font-weight:600;width:100%;margin:0}
 #erro:empty{display:none}
 #radio{border-top:1px solid var(--linha);padding:10px 16px 12px}
 #posicao{font-weight:400;color:var(--fraca);font-size:13px;margin-left:6px}
@@ -96,15 +102,22 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 .opcoes input[type=number]{width:72px;min-height:32px;padding:2px 8px}.opcoes input[type=checkbox]{min-height:0;accent-color:var(--a)}
 [hidden]{display:none!important}
 @media(max-width:1180px){.grade{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:800px){html,body{height:auto}body{display:block}aside{border:0}#lista{max-height:45vh}main{overflow:visible}}
+@media(max-width:800px){html,body{height:auto}body{display:block}aside{border:0}#lista{max-height:45vh}main{overflow:visible;padding:12px}
+.acoes{margin-left:0}.volta b,#dif{font-size:22px}#jogos{flex-wrap:nowrap;overflow-x:auto}#jogos button{white-space:nowrap;flex:none}}
+@media(pointer:coarse){button,select,input:not([type=checkbox]),.acoes a{min-height:44px}.opcoes input[type=checkbox]{width:22px;height:22px;vertical-align:middle}}
+#celular .endereco{font:700 20px/1.3 var(--num);overflow-wrap:anywhere;user-select:all}
+#celular{margin-bottom:12px}#ecelular{margin:0}
+input[type=checkbox]{min-height:0;accent-color:var(--tinta);vertical-align:middle}#lmanual{display:block}
+#curvas td,#curvas th{white-space:nowrap}
 </style>
 </head>
 <body>
 <header>
-  <h1>TeleMatos</h1>
+  <h1 id="titulo">TeleMatos</h1>
   <div id="vivo" role="status"><i></i><span>Abrindo…</span></div>
   <form id="fip"><label for="ip" title="Necessário para o GT7">IP do PS5</label> <input id="ip" inputmode="decimal" placeholder="192.168.0.50"> <button>Salvar</button></form>
   <button id="tela" hidden>Ver tela do PS5</button>
+  <button id="bcelular">Usar no celular</button>
   <button id="encerrar">Encerrar</button>
   <p id="erro" role="alert"></p>
   <div id="jogos" role="tablist" aria-label="Jogo"><button role="tab" data-jogo="gt7">Gran Turismo 7</button><button role="tab" data-jogo="f1">F1</button><button role="tab" data-jogo="acc">Assetto Corsa Competizione</button><button role="tab" data-jogo="ac">Assetto Corsa</button></div>
@@ -118,11 +131,17 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
   <div id="lista"><table><thead><tr><th>Volta</th><th class="n">Tempo</th><th class="n">Para a melhor</th><th>Comparar</th></tr></thead><tbody></tbody></table></div>
   <section id="radio"><h2>Engenheiro <span id="posicao"></span></h2><ul id="falas" aria-live="polite"></ul>
     <div class="opcoes"><label><input type="checkbox" id="voz"> Falar em voz alta</label>
+      <label id="lvozaqui" hidden><input type="checkbox" id="vozaqui"> Falar neste celular</label>
       <label title="Dicas antes da freada e o resultado de cada curva."><input type="checkbox" id="aovivo"> Curva a curva</label>
       <label title="Só para corridas por tempo. Zero desliga.">Corrida por tempo: <input type="number" id="duracao" min="0" max="1440"> min</label></div>
     <p class="ajuda" id="avisoradio"></p></section>
 </aside>
 <main>
+  <section id="celular" class="painel" hidden>
+    <p class="endereco" id="ecelular"></p>
+    <p class="ajuda">Abra este endereço no navegador do celular, ligado ao mesmo Wi-Fi. Depois, no menu do navegador, escolha Adicionar à tela inicial. Este computador precisa ficar ligado, com o TeleMatos aberto. Quem tiver o endereço pode ver e apagar suas voltas.</p>
+    <div class="linha"><button id="fcelular">Desligar o acesso pelo celular</button></div>
+  </section>
   <section id="vazio" class="vazio" hidden>
     <h2>Dirija, e cada volta aparece aqui</h2>
     <ol>
@@ -134,13 +153,16 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
   </section>
   <form id="anotar" class="painel" hidden>
     <h2>Anotar uma volta</h2>
-    <div class="linha"><input id="apista" list="pistas" placeholder="Pista" aria-label="Pista" maxlength="80"><input id="acarro" list="carros" placeholder="Carro" aria-label="Carro" maxlength="80"><input id="atempo" placeholder="1:45,327" aria-label="Tempo da volta"><button>Salvar volta</button></div>
+    <div class="linha"><input id="apista" list="pistas" placeholder="Pista" aria-label="Pista" maxlength="80"><input id="acarro" list="carros" placeholder="Carro" aria-label="Carro" maxlength="80"><input id="atempo" placeholder="1:45,327" aria-label="Tempo da volta"><input id="apiloto" placeholder="Piloto (vazio: você)" aria-label="Piloto, se não foi você" maxlength="40"><button>Salvar volta</button></div>
     <datalist id="pistas"></datalist><datalist id="carros"></datalist>
     <p class="ajuda">Este jogo não envia telemetria no PS5. Escreva a pista e o carro para ver as recomendações, e o tempo de cada volta para acompanhar sua evolução.</p>
   </form>
   <section id="rec" class="painel" hidden>
     <h2>Recomendações</h2>
     <h3>Das suas voltas</h3><ul id="rvoltas"></ul>
+    <label id="lmanual" class="ajuda"><input type="checkbox" id="manual"> Dirijo este carro com embreagem (avisar sobre ponta-taco)</label>
+    <h3>Contra outros pilotos</h3><ul id="rrivais"></ul>
+    <div class="linha" id="dimportar"><button id="importar">Importar volta de outro piloto</button><input type="file" id="arquivo" accept=".json,.csv" hidden></div>
     <h3 id="rquando">Da internet</h3><ul id="rinternet"></ul>
     <div class="linha"><button id="buscar"></button><a id="ryoutube" target="_blank" rel="noopener noreferrer">Vídeos no YouTube</a><a id="rgoogle" target="_blank" rel="noopener noreferrer">Pesquisar no Google</a></div>
     <div id="rchave" hidden><p class="ajuda">Para a IA pesquisar e resumir aqui, clique em Encerrar e abra o programa assim. Cada busca é paga, e os dados das voltas vão para a Anthropic.</p>
@@ -152,19 +174,19 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
   </section>
   <section id="analise" hidden>
     <div class="topo">
-      <div class="volta" style="--c:var(--a)"><b id="ta"></b><span id="da"></span></div>
-      <div class="volta" style="--c:var(--b)"><b id="tb"></b><span id="db"></span></div>
+      <div class="volta" style="--c:var(--ta)"><b id="ta"></b><span id="da"></span></div>
+      <div class="volta" style="--c:var(--tb)"><b id="tb"></b><span id="db"></span></div>
       <div><div id="dif"></div><span class="ajuda" id="difx"></span></div>
       <div class="acoes"><button id="inteira" hidden>Ver a volta inteira</button><a id="csv">Baixar CSV</a><button id="apagar">Apagar volta</button></div>
     </div>
     <div class="grade">
       <div class="painel"><div id="graficos"></div>
-        <p class="ajuda">Passe o mouse para ler os valores. Arraste para aproximar um trecho e clique duas vezes para voltar.</p></div>
+        <p class="ajuda">Passe o mouse ou o dedo para ler os valores. Arraste para aproximar um trecho e clique duas vezes para voltar.</p></div>
       <div class="lado">
         <div class="painel"><svg id="mapa" role="img" aria-label="Mapa da pista"></svg>
           <p class="ajuda" id="lmapa"></p></div>
-        <div class="painel" id="pcurvas"><div id="curvas"><table><thead><tr><th>Curva</th><th class="n">Diferença</th><th class="n">Mínima</th><th class="n">Referência</th><th class="n">Freada</th></tr></thead><tbody></tbody></table></div>
-          <p class="ajuda">Mínima em km/h. Freada: metros depois (+) ou antes (−) da referência.</p></div>
+        <div class="painel" id="pcurvas"><div id="curvas"><table><thead><tr><th>Curva</th><th class="n">Diferença</th><th class="n">Mínima</th><th class="n">Referência</th><th class="n">Freada</th><th class="n">Solta o freio</th></tr></thead><tbody></tbody></table></div>
+          <p class="ajuda">Mínima em km/h. Freada e Solta o freio: metros depois (+) ou antes (−) da referência. Soltar mais perto do ápice é o trail braking.</p></div>
       </div>
     </div>
   </section>
@@ -178,8 +200,22 @@ const num=(v,c=0)=>v.toLocaleString('pt-BR',{minimumFractionDigits:c,maximumFrac
 const tempo=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padStart(2,'0')},${String(ms%1000).padStart(3,'0')}`;
 const sinal=(v,c=0)=>{const r=+v.toFixed(c);return(r>0?'+':r<0?'−':'')+num(Math.abs(r),c)};
 const quando=s=>new Date(s*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
+// As letras giram e param da esquerda para a direita, em blocos invertidos.
+const calmo=matchMedia('(prefers-reduced-motion:reduce)'),giros=new WeakMap();
+function embaralhar(e,texto){
+  if(e.dataset.texto===texto)return;
+  e.dataset.texto=texto;cancelAnimationFrame(giros.get(e));
+  if(calmo.matches||document.hidden){e.textContent=texto;return}
+  const t0=performance.now(),letra=c=>/\d/.test(c)?String(Math.random()*10|0):/\p{L}/u.test(c)?'ABCDEFGHKLMNPRSTUVXZ'[Math.random()*20|0]:c;
+  const passo=t=>{
+    const prontas=Math.floor((t-t0)/45);
+    if(prontas>=texto.length){e.textContent=texto;return}
+    e.replaceChildren(texto.slice(0,Math.max(0,prontas)),el('span',{className:'inv',textContent:[...texto.slice(Math.max(0,prontas))].map(letra).join('')}));
+    giros.set(e,requestAnimationFrame(passo))};
+  giros.set(e,requestAnimationFrame(passo));
+}
 const erro=m=>{$('erro').textContent=m||''};
-let dados={voltas:[],pistas:{},carros:{},lidas:[]},jogo=null,pelaTela=false,feitas=0,a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
+let dados={voltas:[],pistas:{},carros:{},lidas:[],manuais:[]},jogo=null,pelaTela=false,feitas=0,a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
 
 async function api(rota,corpo){
   const r=await fetch('/api/'+rota,corpo?{method:'POST',headers:{'X-Voltas':'1'},body:JSON.stringify(corpo)}:{});
@@ -190,6 +226,7 @@ async function api(rota,corpo){
 const tentar=f=>async e=>{e?.preventDefault?.();try{erro();await f(e)}catch(x){erro(x.message)}};
 const volta=i=>dados.voltas.find(v=>v.id===i);
 const grupo=()=>dados.voltas.filter(v=>v.pista==$('pista').value&&($('carro').value==='todos'||v.carro==$('carro').value));
+const minhas=l=>l.filter(v=>!v.piloto);
 const melhorDe=l=>(l.some(v=>v.valida)?l.filter(v=>v.valida):l).reduce((m,v)=>!m||v.tempo_ms<m.tempo_ms?v:m,null);
 
 function opcoes(s,lista,valor){s.replaceChildren(...lista.map(([v,t])=>el('option',{value:v,textContent:t})));if(lista.some(([v])=>v==valor))s.value=valor}
@@ -207,11 +244,11 @@ async function recarregar(seguir){
   document.querySelector('.filtros').hidden=pelaTela;$('lista').hidden=pelaTela;
   $('lidas').hidden=!pelaTela||!dados.lidas.length;
   if(pelaTela){
-    const l=dados.lidas,melhor=v=>Math.min(...l.filter(o=>o.pista===v.pista&&o.carro===v.carro).map(o=>o.tempo_ms));
+    const l=dados.lidas,melhor=v=>Math.min(...l.filter(o=>o.pista===v.pista&&o.carro===v.carro&&(!o.piloto||v.piloto)).map(o=>o.tempo_ms));
     for(const k of ['pista','carro']){
       $(k+'s').replaceChildren(...[...new Set(l.map(v=>v[k]).filter(Boolean))].map(value=>el('option',{value})));
       if(!$('a'+k).value)$('a'+k).value=l[0]?.[k]||''}
-    $('lidas').querySelector('tbody').replaceChildren(...l.map(v=>el('tr',{},el('td',{textContent:v.pista||'–'}),el('td',{textContent:v.carro||'–'}),el('td',{textContent:quando(v.quando)}),
+    $('lidas').querySelector('tbody').replaceChildren(...l.map(v=>el('tr',{},el('td',{},v.pista||'–',...v.piloto?[el('small',{className:'quem',textContent:' · '+v.piloto})]:[]),el('td',{textContent:v.carro||'–'}),el('td',{textContent:quando(v.quando)}),
       el('td',{className:'n'},el('b',{textContent:tempo(v.tempo_ms)})),el('td',{className:'n',textContent:v.tempo_ms===melhor(v)?'melhor':sinal((v.tempo_ms-melhor(v))/1000,3)}),
       el('td',{className:'n'},el('button',{className:'marca',textContent:'Apagar',onclick:tentar(async()=>{if(confirm(`Apagar a volta de ${tempo(v.tempo_ms)}?`)){await api('apagar-lida',{id:v.id});await recarregar()}})})))));
     await recomendar();return}
@@ -224,8 +261,8 @@ async function recarregar(seguir){
 }
 async function escolher(){
   const g=grupo();
-  if(!g.some(v=>v.id===a))a=g[0]?.id??null;
-  if(!fixa||!g.some(v=>v.id===b)){fixa=false;b=(melhorDe(g.filter(v=>v.id!==a))||melhorDe(g))?.id??null}
+  if(!g.some(v=>v.id===a))a=(minhas(g)[0]||g[0])?.id??null;
+  if(!fixa||!g.some(v=>v.id===b)){fixa=false;b=(melhorDe(minhas(g).filter(v=>v.id!==a))||melhorDe(g.filter(v=>v.id!==a))||melhorDe(g))?.id??null}
   listar();
   if(a==null){c=null;$('analise').hidden=true;return}
   const n=++pedido,r=await api(`comparar?a=${a}&b=${b}`);
@@ -233,11 +270,11 @@ async function escolher(){
   c=r;mostrar();
 }
 function listar(){
-  const g=grupo(),m=melhorDe(g);
+  const g=grupo(),m=melhorDe(minhas(g))||melhorDe(g);
   if($('ordem').value==='rapidas')g.sort((x,y)=>x.tempo_ms-y.tempo_ms);
   $('lista').querySelector('tbody').replaceChildren(...g.slice(0,500).map(v=>{
     const tr=el('tr',{className:v.id===a?'ea':''},
-      el('td',{},`Volta ${v.numero}${v.largada?' (largada)':''}${v.valida?'':' (inválida)'}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')})),
+      el('td',{},v.piloto?el('span',{className:'quem',textContent:v.piloto}):`Volta ${v.numero}${v.largada?' (largada)':''}${v.valida?'':' (inválida)'}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')})),
       el('td',{className:'n'},el('button',{className:'t',textContent:tempo(v.tempo_ms),ariaLabel:`Analisar volta de ${tempo(v.tempo_ms)}`})),
       el('td',{className:'n',textContent:v===m?'melhor':sinal((v.tempo_ms-m.tempo_ms)/1000,3)}),
       el('td',{},el('button',{className:'marca',textContent:'Referência',ariaPressed:String(v.id===b),onclick:tentar(async e=>{e.stopPropagation();b=v.id;fixa=true;await escolher()})})));
@@ -248,16 +285,16 @@ function mostrar(){
   const va=volta(a),vb=volta(b),d=(va.tempo_ms-vb.tempo_ms)/1000;
   $('analise').hidden=false;
   const desc=v=>`${dados.carros[v.carro]}, ${quando(v.quando)}, máxima ${num(v.vmax)} km/h`;
-  $('ta').textContent=tempo(va.tempo_ms);$('da').textContent='Sua volta · '+desc(va);
-  $('tb').textContent=tempo(vb.tempo_ms);$('db').textContent='Referência · '+desc(vb);
-  $('dif').textContent=a===b?'':sinal(d,3)+' s';
+  embaralhar($('ta'),tempo(va.tempo_ms));$('da').textContent=(va.piloto||'Sua volta')+' · '+desc(va);
+  embaralhar($('tb'),tempo(vb.tempo_ms));$('db').textContent='Referência'+(vb.piloto?': '+vb.piloto:'')+' · '+desc(vb);
+  embaralhar($('dif'),a===b?'':sinal(d,3)+' s');
   $('difx').textContent=a===b?'Dê mais uma volta para comparar':d>0?'mais lenta que a referência':d<0?'mais rápida que a referência':'empate';
   $('csv').href='/api/csv?id='+a;
   zoom=null;
   $('pcurvas').hidden=a===b||!c.curvas.length;
   $('curvas').querySelector('tbody').replaceChildren(...c.curvas.map((k,i)=>el('tr',{onclick:()=>{zoom=[k.inicio,k.fim];desenhar()}},
     el('td',{},el('button',{className:'t',textContent:i+1,ariaLabel:`Aproximar curva ${i+1}`})),el('td',{className:'n',textContent:sinal(k.dif,3)}),el('td',{className:'n',textContent:num(k.vmin_a)}),
-    el('td',{className:'n',textContent:num(k.vmin_b)}),el('td',{className:'n',textContent:k.freada==null?'–':sinal(k.freada)+(k.freada?' m':'')}))));
+    el('td',{className:'n',textContent:num(k.vmin_b)}),el('td',{className:'n',textContent:k.freada==null?'–':sinal(k.freada)+(k.freada?' m':'')}),el('td',{className:'n',textContent:k.solta==null?'–':sinal(k.solta)+(k.solta?' m':'')}))));
   desenhar();mapa();
 }
 
@@ -280,9 +317,9 @@ function desenhar(){
     const id='r'+q,cp=sv('clipPath',{id});cp.append(sv('rect',{x:E,y:0,width:w-E-D,height:h}));g.append(cp);
     for(const v of passos(mi,ma,h>100?5:2)){g.append(sv('line',{x1:E,x2:w-D,y1:Y(v),y2:Y(v),stroke:k==='dif'&&v===0?'var(--fraca)':'var(--grade)'}),sv('text',{x:E-6,y:Y(v)+4,'text-anchor':'end'},k==='dif'?sinal(v,2).replace(/0$/,''):num(v)))}
     if(k==='vel'&&!so)c.curvas.forEach((u,n)=>{const x=X(u.apice);if(x>E+6&&x<w-D-6)g.append(sv('text',{x,y:h-6,'text-anchor':'middle'},n+1))});
-    for(const[v,cor]of series){let p='';for(let i=i0;i<=i1;i++){const x=X(c.s[i]).toFixed(1),y=Y(v[i]).toFixed(1);p+=i===i0?`M${x} ${y}`:k==='marcha'?`H${x}V${y}`:`L${x} ${y}`}g.append(sv('path',{d:p,class:'l',stroke:`var(${cor})`,'clip-path':`url(#${id})`}))}
+    for(const[v,cor]of series){let p='';for(let i=i0;i<=i1;i++){const x=X(c.s[i]).toFixed(1),y=Y(v[i]).toFixed(1);p+=i===i0?`M${x} ${y}`:k==='marcha'?`H${x}V${y}`:`L${x} ${y}`}g.append(sv('path',{d:p,class:'l',stroke:`var(${cor})`,...cor==='--b'?{'stroke-dasharray':'5 3'}:{},'clip-path':`url(#${id})`}))}
     if(fim)for(const s of passos(z0,z1,Math.max(3,Math.floor(w/130)))){const x=X(s);g.append(sv('text',{x:Math.min(x,w-26),y:h+15,'text-anchor':'middle'},num(s)+' m'))}
-    const faixa=sv('rect',{y:0,height:h,fill:'var(--a)',opacity:.15,width:0}),cur=sv('line',{y1:0,y2:h,stroke:'var(--tinta)',visibility:'hidden'});
+    const faixa=sv('rect',{y:0,height:h,fill:'var(--a)',opacity:.12,width:0}),cur=sv('line',{y1:0,y2:h,stroke:'var(--tinta)',visibility:'hidden'});
     g.append(faixa,cur);cursores.push([cur,faixa]);
     cx.append(el('div',{className:'g'},el('h3',{textContent:nome}),g));
   });
@@ -294,7 +331,7 @@ let inicio=null;
 function ler(s){
   const i=indice(s),x=xDe(c.s[i]),so=a===b,d=$('dica');
   for(const[l]of cursores){l.setAttribute('x1',x);l.setAttribute('x2',x);l.setAttribute('visibility','visible')}
-  const cab=v=>el('th',{style:`--c:var(${v})`},el('i')),li=(n,k,u)=>el('tr',{},el('td',{textContent:n}),el('td',{},el('b',{textContent:num(c.a[k][i])+u})),...so?[]:[el('td',{textContent:num(c.b[k][i])+u})]);
+  const cab=v=>el('th',{style:`--c:var(${v.replace('--','--t')})`},el('i')),li=(n,k,u)=>el('tr',{},el('td',{textContent:n}),el('td',{},el('b',{textContent:num(c.a[k][i])+u})),...so?[]:[el('td',{textContent:num(c.b[k][i])+u})]);
   d.replaceChildren(el('table',{},el('tr',{},el('td',{textContent:num(c.s[i])+' m'}),cab('--a'),...so?[]:[cab('--b')]),li('Velocidade','vel',''),li('Acelerador','acel','%'),li('Freio','freio','%'),li('Marcha','marcha',''),
     ...so?[]:[el('tr',{},el('td',{textContent:'Diferença'}),el('td',{colSpan:2},el('b',{textContent:sinal(c.dif[i],3)+' s'})))]));
   d.hidden=false;const l=d.offsetWidth;d.style.top='100px';d.style.left=(x+l+24>largura?x-l-14:x+14)+'px';
@@ -312,25 +349,28 @@ function mapa(){
   const m=$('mapa'),xs=c.mapa.map(p=>p[0]),ys=c.mapa.map(p=>p[1]),x0=Math.min(...xs),y0=Math.min(...ys),l=Math.max(...xs)-x0,h=Math.max(...ys)-y0,t=Math.max(l,h),f=t*.07;
   m.setAttribute('viewBox',`${x0-f} ${y0-f} ${l+2*f} ${h+2*f}`);m.style.maxHeight='340px';m.replaceChildren();
   const linha=(i,j,cor,g)=>m.append(sv('path',{d:'M'+c.mapa.slice(i,j+1).map(p=>p.join(' ')).join('L'),class:'l',stroke:cor,style:`stroke-width:${g}`}));
-  linha(0,c.mapa.length-1,'var(--fraca)',3);
+  linha(0,c.mapa.length-1,'var(--fraca)',1.5);
   const so=a===b;
-  if(!so)for(const k of c.curvas)if(Math.abs(k.dif)>=.02)linha(indice(k.inicio),indice(k.fim),`var(${k.dif<0?'--a':'--b'})`,5);
+  if(!so)for(const k of c.curvas)if(Math.abs(k.dif)>=.02){const i=indice(k.inicio),f=indice(k.fim);linha(i,f,'var(--tinta)',7);if(k.dif>0)linha(i,f,'var(--papel)',4)}
   if(!so)c.curvas.forEach((k,n)=>{const i=indice(k.apice),p=c.mapa[i],u=c.mapa[Math.max(0,i-3)],v=c.mapa[Math.min(c.mapa.length-1,i+3)],dx=v[0]-u[0],dy=v[1]-u[1],q=Math.hypot(dx,dy)||1;
     m.append(sv('text',{x:p[0]-dy/q*t*.035,y:p[1]+dx/q*t*.035,'text-anchor':'middle','dominant-baseline':'central',style:`font-size:${t*.035}px`},n+1))});
   const[p,q]=[c.mapa[0],c.mapa[3]],n=Math.hypot(q[0]-p[0],q[1]-p[1])||1,o=t*.022,ux=-(q[1]-p[1])/n*o,uy=(q[0]-p[0])/n*o;
   m.append(sv('line',{x1:p[0]-ux,y1:p[1]-uy,x2:p[0]+ux,y2:p[1]+uy,stroke:'var(--tinta)','stroke-width':t*.008}),
     sv('circle',{id:'carrinho',r:t*.016,fill:'var(--tinta)',stroke:'var(--papel)','stroke-width':t*.005,visibility:'hidden'}));
-  $('lmapa').textContent=so?'O traço curto marca a linha de chegada.':'Azul: trechos em que sua volta foi mais rápida. Laranja: a referência foi mais rápida.';
+  $('lmapa').textContent=so?'O traço curto marca a linha de chegada.':'Traço cheio: sua volta foi mais rápida. Traço vazado: a referência foi mais rápida.';
 }
 
 let fala=-1;
+function falarAqui(ms){
+  for(const m of ms){const f=new SpeechSynthesisUtterance(m.texto);f.lang='pt-BR';f.rate=1.1;if(m.urgente)speechSynthesis.cancel();speechSynthesis.speak(f)}}
 function radio(r){
   const u=r.mensagens.at(-1)?.n??0;
+  if(fala>=0&&u>fala&&$('vozaqui').checked)falarAqui(r.mensagens.filter(m=>m.n>fala).slice(-2));
   if(u!==fala){fala=u;$('falas').replaceChildren(...r.mensagens.length?r.mensagens.slice().reverse().map(m=>el('li',{className:m.urgente?'u':''},
     el('time',{textContent:new Date(m.hora*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}),m.texto)):[el('li',{textContent:'Em silêncio até você entrar na pista.'})])}
   $('voz').checked=r.voz&&r.tem_voz;$('voz').disabled=!r.tem_voz;
   $('aovivo').checked=r.ao_vivo;
-  $('posicao').textContent=r.posicao?`${r.posicao}º${r.carros?' de '+r.carros:''}${r.lider!=null&&r.posicao>1?` · líder a ${r.lider.toFixed(1).replace('.',',')} s`:''}`:'';
+  embaralhar($('posicao'),r.posicao?`${r.posicao}º${r.carros?' de '+r.carros:''}${r.lider!=null&&r.posicao>1?` · líder a ${r.lider.toFixed(1).replace('.',',')} s`:''}`:'');
   if(meu($('duracao')))$('duracao').value=r.duracao;
   $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, instale: sudo apt-get install -y espeak-ng',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.'),r.aviso].filter(Boolean).join(' ');
 }
@@ -344,6 +384,8 @@ async function recomendar(){
   if(n!==pedidoRec)return;
   $('rec').hidden=false;
   $('rvoltas').replaceChildren(...(r.voltas.length?r.voltas:['Faça mais uma volta completa para aparecerem aqui.']).map(x=>el('li',{textContent:x})));
+  $('rrivais').replaceChildren(...(r.rivais.length?r.rivais:[{gt7:'Nenhuma volta importada nesta pista. Peça a um amigo o CSV da volta dele, baixado no TeleMatos, ou importe um arquivo do TRACE ou do GT7 Datalogger.',f1:'No Contra o Relógio, escolha um rival na classificação do jogo e dê uma volta: a dele aparece aqui. Também dá para importar o CSV de um amigo.'}[jogo]||'Anote acima o tempo de outro piloto, com o nome dele, para comparar.']).map(x=>el('li',{textContent:x})));
+  $('dimportar').hidden=pelaTela;$('lmanual').hidden=jogo!=='gt7';$('manual').checked=!pelaTela&&dados.manuais.includes(volta(a)?.carro);
   $('rquando').textContent='Da internet'+(r.internet?' · '+quando(r.internet.quando):'');
   const semNome=!r.pista||!r.carro;
   $('rinternet').replaceChildren(...r.internet?r.internet.itens.map(x=>el('li',{},el('b',{textContent:x.titulo+'. '}),x.texto,
@@ -366,7 +408,7 @@ async function vigiar(){
   try{
     const e=await api('estado'),v=e.vivo;
     if(jogo!==e.jogo){
-      if(jogo)for(const i of ['apista','acarro','atempo'])$(i).value='';
+      if(jogo)for(const i of ['apista','acarro','atempo','apiloto'])$(i).value='';
       jogo=e.jogo;pelaTela=jogo==='acc'||jogo==='ac';novas=null;a=b=null;
       for(const q of document.querySelectorAll('[data-jogo]'))q.ariaSelected=String(q.dataset.jogo===jogo)}
     chave(e.busca);$('meuip').textContent=e.meu_ip||'deste computador';
@@ -375,6 +417,10 @@ async function vigiar(){
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
     $('fip').hidden=e.simular||jogo!=='gt7';$('tela').hidden=!e.tela||e.simular;
     radio(e.radio);
+    embaralhar($('titulo'),'TeleMatos');
+    $('celular').hidden=!e.celular;$('ecelular').textContent=e.celular||'';
+    $('bcelular').hidden=e.remoto||!!e.celular;$('encerrar').hidden=e.remoto;if(e.remoto)$('rchave').hidden=true;
+    $('lvozaqui').hidden=!e.remoto||!('speechSynthesis'in window);
     if(e.erro)erro(e.erro);
     if(novas!==e.novas){const seguir=novas!=null&&!fixa&&(a==null||a===dados.voltas[0]?.id);novas=e.novas;await recarregar(seguir)}
   }catch(x){$('vivo').className='';$('vivo').lastChild.textContent='O programa foi encerrado. Abra de novo pelo menu.'}
@@ -383,9 +429,22 @@ async function vigiar(){
 $('ip').oninput=()=>{$('ip').dataset.sujo=1};
 $('fip').onsubmit=tentar(async()=>{await api('ip',{ip:$('ip').value});delete $('ip').dataset.sujo;$('ip').blur()});
 for(const q of document.querySelectorAll('[data-jogo]'))q.onclick=tentar(()=>api('jogo',{jogo:q.dataset.jogo}));
-$('anotar').onsubmit=tentar(async()=>{await api('anotar',{...alvo(),tempo:$('atempo').value});$('atempo').value='';await recarregar()});
+$('anotar').onsubmit=tentar(async()=>{await api('anotar',{...alvo(),tempo:$('atempo').value,piloto:$('apiloto').value});$('atempo').value=$('apiloto').value='';await recarregar()});
 $('apista').onchange=$('acarro').onchange=tentar(()=>recomendar());
 $('buscar').onclick=tentar(async()=>{$('buscar').disabled=true;await api('buscar',alvo())});
+$('importar').onclick=()=>$('arquivo').click();
+$('arquivo').onchange=tentar(async()=>{
+  const f=$('arquivo').files[0];$('arquivo').value='';if(!f)return;
+  if(f.size>30e6)throw Error('Este arquivo é grande demais: o limite é 30 MB.');
+  const piloto=prompt('Nome do piloto que deu esta volta:','');if(piloto==null)return;
+  const r=await fetch('/api/importar?'+new URLSearchParams({piloto,carro:volta(a)?.carro||''}),{method:'POST',headers:{'X-Voltas':'1'},body:f}),j=await r.json();
+  if(!r.ok)throw Error(j.erro);
+  dados=await api('voltas');const v=volta(j.id),minha=melhorDe(minhas(dados.voltas).filter(o=>o.pista===v.pista));
+  a=(minha||v).id;b=v.id;fixa=true;$('carro').value='todos';filtros(v.pista);await escolher();await recomendar()});
+$('manual').onchange=tentar(async()=>{const v=volta(a);if(v){await api('manual',{id:v.carro,manual:$('manual').checked});dados=await api('voltas');await recomendar()}});
+$('vozaqui').onchange=()=>{if($('vozaqui').checked)falarAqui([{texto:'Rádio ligado.'}]);else speechSynthesis.cancel()};
+$('bcelular').onclick=tentar(()=>api('celular',{ligar:true}));
+$('fcelular').onclick=tentar(async()=>{if(confirm('Desligar? O endereço atual deixa de funcionar.'))await api('celular',{ligar:false})});
 $('voz').onchange=tentar(()=>api('radio',{voz:$('voz').checked}));
 $('aovivo').onchange=tentar(()=>api('radio',{ao_vivo:$('aovivo').checked}));
 $('duracao').onchange=tentar(()=>api('radio',{duracao:+$('duracao').value}));

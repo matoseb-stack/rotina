@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import secrets
 import shutil
 import signal
 import socket
@@ -19,19 +20,24 @@ import urllib.request
 import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import analise
 from banco import Banco
 from engenheiro import Engenheiro, Voz, ia_do_ambiente
 from f1 import PORTA as PORTA_F1, ReceptorF1
+import importar
 from olho import Olho, VoltasLidas, leitor, pasta_da_foto
 import treino
 from simulador import Piloto
 from telemetria import PORTA_LOCAL as PORTA_GT7, Receptor, Separador, ler
 
 PORTA = 8061
+PORTA_CELULAR = 8062
 AQUI = os.path.dirname(os.path.realpath(__file__))
 # Lida uma vez só: atualizar o programa com ele aberto não pode tirar a página do ar.
 with open(os.path.join(AQUI, "pagina.html"), encoding="utf-8") as _f:
     PAGINA = _f.read()
+with open(os.path.join(AQUI, "icone.svg"), encoding="utf-8") as _f:
+    ICONE = _f.read()
 
 
 def _versao():
@@ -96,13 +102,18 @@ def achar_tela():
     return shutil.which("tela-ps5") or shutil.which(os.path.expanduser("~/.local/bin/tela-ps5"))
 
 
+def codigo_novo():
+    return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8))  # sem letras parecidas
+
+
 class Simulado(threading.Thread):
     """Faz o papel do PS5 na demonstração."""
     erro = None
     ip = "demonstração"
 
-    def __init__(self, separador, engenheiro):
+    def __init__(self, separador, engenheiro, ao_rival):
         super().__init__(daemon=True)
+        self.ao_rival = ao_rival
         self.separador, self.engenheiro, self.atual = separador, engenheiro, None
         self.pronto = False
 
@@ -110,6 +121,11 @@ class Simulado(threading.Thread):
         return self.atual is not None
 
     def run(self):
+        outro = Separador(lambda v: self.ao_rival({**v, "piloto": "Rival de mentira"}))
+        rival = Piloto(sorte=5)
+        for n in (1, 2, 3):
+            for d in rival.volta(n):
+                outro.receber(ler(d))
         piloto = Piloto()
         for n in range(1, 7):
             for d in piloto.volta(n, grid=3 if n == 1 else 0):
@@ -155,6 +171,7 @@ class App:
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
         self.erro = None
         separador = Separador(self.ao_completar)
+        self.servidor_celular, self.codigo = None, banco.ajuste("codigo")
         self.voz = Voz(not mudo and banco.ajuste("voz") != "0")
         self.voz.start()
         self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
@@ -169,11 +186,12 @@ class App:
         self.lidas = VoltasLidas(self.ao_ler_volta)
         self.f1 = None
         if simular:
-            self.gt7 = Simulado(separador, self.engenheiro)
+            self.gt7 = Simulado(separador, self.engenheiro, self.ao_rival)
         else:
             self.gt7 = Receptor(Ponte(separador, self.engenheiro), **portas)
             self.gt7.ip = banco.ajuste("ip") or ip_da_tela()
-            self.f1 = ReceptorF1(Ponte(Separador(self.ao_completar), self.engenheiro), self.ao_placar_f1, porta_f1)
+            self.f1 = ReceptorF1(Ponte(Separador(self.ao_completar), self.engenheiro), self.ao_placar_f1, porta_f1,
+                                  self.ao_rival)
             self.f1.start()
         if ler_tela and not simular:
             self.foto = os.path.join(pasta_da_foto(), "tela.jpg")
@@ -216,28 +234,37 @@ class App:
         """Volta escrita à mão, para os jogos sem telemetria."""
         if self.jogo not in PELA_TELA:
             raise ValueError("neste jogo as voltas são gravadas sozinhas")
-        pista, carro = (str(d.get(c, "")).strip()[:80] for c in ("pista", "carro"))
+        pista, carro, piloto = (str(d.get(c, "")).strip()[:80] for c in ("pista", "carro", "piloto"))
         if not pista or not carro:
             raise ValueError("escreva a pista e o carro")
-        self.banco.salvar_lida(self.jogo, 0, treino.ler_tempo(d.get("tempo", "")), pista, carro)
+        self.banco.salvar_lida(self.jogo, 0, treino.ler_tempo(d.get("tempo", "")), pista, carro, piloto or None)
         self.novas += 1
 
     def recomendar(self, pista, carro):
         """(o que a página mostra, o que vai para a IA)."""
         if self.jogo in PELA_TELA:
             nomes = str(pista or "").strip()[:80], str(carro or "").strip()[:80]
-            tempos = [v["tempo_ms"] for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
+            lidas = [v for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
+            tempos = [v["tempo_ms"] for v in lidas if not v["piloto"]]
+            manual = None
             locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
             melhor = min(tempos, default=None)
+            rivais = treino.dos_rivais(melhor, [v for v in lidas if v["piloto"]])
         else:
             pista, carro = int(pista or 0), int(carro or 0)
             nomes = self.banco.nomes(pista, carro)
             m, outras, pontos = self.banco.para_treino(pista, carro, treino.VOLTAS)
             locais = treino.das_voltas(m, outras, pontos) if m else {"itens": [], "curvas": []}
             melhor = m and m["tempo_ms"]
-        mostrar = {"voltas": locais["itens"], "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
+            manual = self.banco.manual(carro)
+            if m and manual:
+                locais["itens"] += treino.da_embreagem(outras[0] if outras else m)
+            r = self.banco.rival(pista, carro) if m else None
+            rivais = treino.contra(m, r, pontos) if r else []
+        mostrar = {"voltas": locais["itens"], "rivais": rivais, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
                    "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
         enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
+                  "cambio_manual_com_embreagem": manual, "contra_outro_piloto": rivais,
                   "melhor_volta": treino.relogio(melhor) if melhor else None,
                   "curvas_em_media_contra_a_melhor_volta": locais["curvas"]}
         return mostrar, enviar
@@ -264,6 +291,53 @@ class App:
             self.busca.update(buscando=False, erro=erro, feitas=self.busca["feitas"] + 1)
         threading.Thread(target=trabalhar, daemon=True).start()
 
+    def importar(self, piloto, carro_aberto, conteudo):
+        """Volta de outro piloto, de um arquivo. Devolve o número dela no banco."""
+        if self.jogo in PELA_TELA:
+            raise ValueError("neste jogo, anote o tempo do outro piloto")
+        piloto = str(piloto or "").strip()[:40] or "Outro piloto"
+        amostras, tempo, nome, carro = importar.ler(conteudo)
+        if self.jogo == "f1" or not (carro or nome):
+            carro, nome = int(carro_aberto or 0) or self.banco.carro_pelo_nome("Carro importado"), None
+        ident = self.banco.salvar({
+            "amostras": amostras, "tempo_ms": tempo, "numero": 0, "largada": False, "piloto": piloto,
+            "carro": carro or self.banco.carro_pelo_nome(nome), "nome_carro": nome})
+        self.novas += 1
+        return ident
+
+    def ao_rival(self, volta):
+        try:
+            self.banco.salvar(volta)
+            self.novas += 1
+        except Exception as e:
+            print(f"Não consegui salvar a volta do rival: {e}", file=sys.stderr)
+
+    # ---------- celular ----------
+
+    def definir_celular(self, ligar, porta=PORTA_CELULAR):
+        """Abre (ou fecha) a página para a rede de casa, só para quem tem o código."""
+        if ligar and not self.servidor_celular:
+            self.codigo = self.codigo or codigo_novo()
+            try:
+                s = ThreadingHTTPServer(("0.0.0.0", porta), PedidoCelular)
+            except OSError:
+                raise ValueError(f"a porta {porta} está ocupada por outro programa") from None
+            s.daemon_threads = True
+            self.servidor_celular = s
+            threading.Thread(target=s.serve_forever, daemon=True).start()
+            self.banco.definir_ajuste("codigo", self.codigo)
+        elif not ligar:
+            self.codigo = None       # quem tinha o endereço antigo não entra mais
+            self.banco.definir_ajuste("codigo", "")
+            s, self.servidor_celular = self.servidor_celular, None
+            if s:
+                s.shutdown()
+                s.server_close()
+
+    def endereco_celular(self):
+        s = self.servidor_celular
+        return f"http://{meu_ip() or 'IP-DO-COMPUTADOR'}:{s.server_port}/{self.codigo}" if s else None
+
     def correndo(self):
         """Se vale a pena ler a tela agora."""
         if self.fonte is self.f1:    # o F1 já informa tudo
@@ -274,6 +348,9 @@ class App:
         return bool(p and p.na_pista and not p.pausado and not p.carregando and p.volta >= 1)
 
     def fechar(self):
+        if self.servidor_celular:
+            self.servidor_celular.shutdown()
+            self.servidor_celular.server_close()
         if self.olho:
             self.olho.parar.set()
             self.olho.join(1)
@@ -295,6 +372,12 @@ class App:
             curvas = self.banco.comparar(ident, melhor[0])["curvas"] if melhor and not volta["largada"] else ()
             self.engenheiro.volta(volta["numero"], volta["tempo_ms"], melhor and melhor[1], curvas,
                                   self.banco.tempo_anterior(ident), self.banco.guia(ident))
+            if self.banco.manual(volta["carro"]):
+                total, sem = analise.reducoes({"t": [a[0] for a in volta["amostras"]], **{
+                    c: [a[i] for a in volta["amostras"]] for c, i in (("acel", 4), ("freio", 5), ("marcha", 6))}})
+                if sem >= 2:
+                    self.engenheiro.dizer(f"Faltou ponta-taco em {sem} de {total} reduções. "
+                                          "Toque no acelerador ao reduzir, sem soltar o freio.")
         except Exception as e:
             print(f"O engenheiro não conseguiu comentar a volta: {e}", file=sys.stderr)
 
@@ -306,6 +389,7 @@ class App:
             aviso = f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5, então o engenheiro não fala nele."
         return {"versao": VERSAO, "ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo,
                 "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
+                "celular": self.endereco_celular(), "remoto": False,
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
@@ -355,6 +439,7 @@ class App:
 
 class Pedido(BaseHTTPRequestHandler):
     app = None
+    remoto = False
 
     def log_message(self, *_):
         pass
@@ -377,6 +462,9 @@ class Pedido(BaseHTTPRequestHandler):
         # Só este computador: recusa sites que tentem usar o endereço local por outro nome.
         if self.headers.get("Host", "").rsplit(":", 1)[0] not in ("127.0.0.1", "localhost"):
             return self._responder(403, {"erro": "acesso só pelo próprio computador"})
+        self._executar(acao)
+
+    def _executar(self, acao):
         try:
             acao()
         except LookupError as e:
@@ -397,7 +485,16 @@ class Pedido(BaseHTTPRequestHandler):
         if url.path == "/":
             self._responder(200, PAGINA, "text/html")
         elif url.path == "/api/estado":
-            self._responder(200, self.app.estado())
+            e = self.app.estado()
+            self._responder(200, {**e, "remoto": True, "celular": None, "tela": False} if self.remoto else e)
+        elif url.path == "/icone.svg":
+            self._responder(200, ICONE, "image/svg+xml")
+        elif url.path == "/app.webmanifest":
+            self._responder(200, json.dumps({
+                "name": "TeleMatos", "short_name": "TeleMatos", "lang": "pt-BR", "display": "standalone",
+                "start_url": f"/{self.app.codigo}" if self.remoto else "/", "scope": "/",
+                "background_color": "#000000", "theme_color": "#000000",
+                "icons": [{"src": "/icone.svg", "sizes": "any", "type": "image/svg+xml"}]}), "application/manifest+json")
         elif url.path == "/api/voltas":
             self._responder(200, {**banco.listar(self.app.jogo), "lidas": banco.listar_lidas(self.app.jogo)})
         elif url.path == "/api/comparar":
@@ -415,8 +512,13 @@ class Pedido(BaseHTTPRequestHandler):
         if self.headers.get("X-Voltas") != "1":  # outro site não consegue mandar este cabeçalho
             return self._responder(403, {"erro": "pedido recusado"})
         tamanho = int(self.headers.get("Content-Length") or 0)
-        if not 0 <= tamanho <= 10000:
+        url = urllib.parse.urlparse(self.path)
+        if not 0 <= tamanho <= (importar.MAXIMO if url.path == "/api/importar" else 10000):
+            self.close_connection = True
             raise ValueError("pedido grande demais")
+        if url.path == "/api/importar":
+            q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
+            return self._responder(200, {"id": self.app.importar(q.get("piloto"), q.get("carro"), self.rfile.read(tamanho))})
         d = json.loads(self.rfile.read(tamanho) or b"{}")
         if not isinstance(d, dict):
             raise ValueError("pedido inválido")
@@ -442,11 +544,42 @@ class Pedido(BaseHTTPRequestHandler):
             app.definir_radio(d)
         elif caminho == "/api/tela":
             app.abrir_tela()
+        elif caminho == "/api/manual":
+            if not app.banco.definir_manual(int(d.get("id", 0)), bool(d.get("manual"))):
+                raise LookupError("carro não encontrado")
+        elif caminho == "/api/celular":
+            app.definir_celular(bool(d.get("ligar")))
         elif caminho == "/api/encerrar":
             threading.Thread(target=self.server.shutdown, daemon=True).start()
         else:
             raise LookupError("página não encontrada")
         self._responder(200, {"ok": True})
+
+
+class PedidoCelular(Pedido):
+    """A mesma página, para o celular na rede de casa. Só entra quem abriu o endereço com o código."""
+    remoto = True
+    timeout = 60
+
+    def _tratar(self, acao):
+        codigo = self.app.codigo or ""
+        caminho = urllib.parse.urlparse(self.path).path
+        if codigo and self.command == "GET" and secrets.compare_digest(caminho.encode(), f"/{codigo}".encode()):
+            self.send_response(302)
+            self.send_header("Location", "/")
+            self.send_header("Set-Cookie", f"telematos={codigo}; Path=/; Max-Age=31536000; HttpOnly; SameSite=Lax")
+            self.send_header("Content-Length", "0")
+            self.end_headers()
+            return
+        enviado = next((c[10:] for c in self.headers.get("Cookie", "").split("; ") if c.startswith("telematos=")), "")
+        if not codigo or not secrets.compare_digest(enviado.encode(), codigo.encode()):
+            time.sleep(1)            # desanima quem tenta adivinhar
+            self.close_connection = True
+            return self._responder(403, "Abra o endereço completo que aparece no TeleMatos do computador.", "text/plain")
+        if caminho in ("/api/encerrar", "/api/celular", "/api/tela"):
+            self.close_connection = True
+            return self._responder(403, {"erro": "isso só dá para fazer no computador"})
+        self._executar(acao)
 
 
 def ja_aberto(porta):
@@ -537,6 +670,11 @@ def main():
     if op.ip and not op.simular:
         app.definir_ip(op.ip)
     Pedido.app = app
+    if app.codigo:
+        try:
+            app.definir_celular(True)
+        except ValueError as e:
+            app.erro = f"O acesso pelo celular não abriu: {e}."
 
     def sair(*_):
         raise KeyboardInterrupt
