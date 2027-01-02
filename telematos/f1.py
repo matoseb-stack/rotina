@@ -9,11 +9,11 @@ import threading
 import time
 from collections import namedtuple
 
-from telemetria import QUADROS, Pacote
+from telemetria import QUADROS, Mais, Pacote
 
 PORTA = 20777
 CABECALHO = struct.Struct("<HBBBBBQfIIBB")
-MOVIMENTO, SESSAO, VOLTAS, PARTICIPANTES, CARRO, SITUACAO, RELOGIO = 0, 1, 2, 4, 6, 7, 14
+MOVIMENTO, SESSAO, VOLTAS, PARTICIPANTES, CARRO, SITUACAO, MAIS_MOVIMENTO, RELOGIO = 0, 1, 2, 4, 6, 7, 13, 14
 ESTAVEL = 1.5        # segundos numa posição para valer: lado a lado ela oscila
 CORRENDO, TERMINOU = 2, 3
 
@@ -103,7 +103,8 @@ class TradutorF1:
         self.nomes = {}
         self.vivo, self.proximo_vivo = [], 0.0   # todos os carros, para a página
         self.pneus, self.feitas, self.trechos = {}, {}, {}
-        self.combustivel = 0.0
+        self.combustivel, self.tanque = 0.0, None
+        self.deslize = None
         self.antes = None             # posições no último placar entregue
         self.posicao, self.desde = None, 0.0
         self.proximo = 0.0
@@ -144,10 +145,13 @@ class TradutorF1:
             if len(d) >= CABECALHO.size + 3 * tam:
                 self.fantasma.oficial, = struct.unpack_from("<I", d, CABECALHO.size + 3 * tam - 22)
         elif tipo == SITUACAO:
-            self.combustivel, = struct.unpack_from("<f", d, o + 5)
+            self.combustivel, self.tanque = struct.unpack_from("<2f", d, o + 5)
             for i in range(fmt.carros):
                 o = CABECALHO.size + i * fmt.situacao
                 self.pneus[i] = PNEUS.get(d[o + 26]), d[o + 27]
+        elif tipo == MAIS_MOVIMENTO and len(d) >= CABECALHO.size + 80:
+            r = struct.unpack_from("<4f", d, CABECALHO.size + 64)
+            self.deslize = r[2:] + r[:2]     # o F1 começa pelas rodas de trás
         elif tipo in (MOVIMENTO, VOLTAS, CARRO):
             if quadro != self.quadro:
                 self.quadro, self.partes = quadro, {}
@@ -163,6 +167,12 @@ class TradutorF1:
         o = CABECALHO.size + eu * fmt.carro
         vel, acel, _, freio, _, marcha, rpm = struct.unpack_from("<HfffBbH", c, o)
         pneus = tuple(c[o + 34:o + 38])
+        vx, _, vz = struct.unpack_from("<3f", m, CABECALHO.size + eu * fmt.movimento + 12)
+        freios = struct.unpack_from("<4H", c, o + 22)
+        # Superfícies de 3 a 7: pedra, brita, lama, areia e grama.
+        fora = sum(3 <= t <= 7 for t in c[o + fmt.carro - 4:o + fmt.carro])
+        mais = Mais(y=y, vx=vx, vz=vz, tanque=self.tanque, deslize=self.deslize, fora=fora,
+                    pneus=pneus[2:] + pneus[:2], freios=freios[2:] + freios[:2])
         minha = ler_volta(v, fmt, eu)
         numero = minha.numero
         if minha.resultado == CORRENDO:
@@ -175,7 +185,7 @@ class TradutorF1:
                    minha.motorista != 0 and minha.resultado in (CORRENDO, TERMINOU), self.pausado, False,
                    max(0, marcha), acel * 100, freio * 100, 1_000_000 + (ano or formato % 100) * 100 + self.formula,
                    self.total, 0, 0, pneus, minha.invalida, self.pista,
-                   f"F{2 if self.formula == 2 else 1} {ano or formato % 100}")
+                   f"F{2 if self.formula == 2 else 1} {ano or formato % 100}", mais)
         self.ao_pacote(p)
         rival = v[CABECALHO.size + fmt.carros * fmt.volta + 1] if len(v) > CABECALHO.size + fmt.carros * fmt.volta + 1 else 255
         if self.fantasma and rival < fmt.carros and rival != eu and not self.corrida and not self.pausado:

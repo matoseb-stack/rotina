@@ -23,7 +23,8 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import analise
 import catalogo
 from banco import Banco
-from engenheiro import Engenheiro, Voz, ia_do_ambiente
+from voz import Voz
+from engenheiro import Engenheiro, ia_do_ambiente
 from f1 import PORTA as PORTA_F1, ReceptorF1
 import importar
 from olho import Olho, VoltasLidas, leitor, pasta_da_foto
@@ -171,11 +172,13 @@ class App:
         self.simular = simular
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
         self.erro = None
-        separador = Separador(self.ao_completar)
+        separador = self.separador_gt7 = Separador(self.ao_completar)
+        self.separador_f1 = Separador(self.ao_completar)
         self.servidor_celular, self.codigo = None, banco.ajuste("codigo")
-        self.voz = Voz(not mudo and banco.ajuste("voz") != "0")
+        self.voz = Voz(not mudo and banco.ajuste("voz") != "0", nome=banco.ajuste("qual_voz"))
         self.voz.start()
-        self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
+        self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0), self.voz.frear)
+        self.engenheiro.frear = banco.ajuste("frear") or "tudo"
         self.engenheiro.ao_vivo = banco.ajuste("ao_vivo") != "0"
         self.olho, self.ler_tela, self.economica = None, ler_tela, economica
         self.jogo = banco.ajuste("jogo")
@@ -192,7 +195,7 @@ class App:
         else:
             self.gt7 = Receptor(Ponte(separador, self.engenheiro), **portas)
             self.gt7.ip = banco.ajuste("ip") or ip_da_tela()
-            self.f1 = ReceptorF1(Ponte(Separador(self.ao_completar), self.engenheiro), self.ao_placar_f1, porta_f1,
+            self.f1 = ReceptorF1(Ponte(self.separador_f1, self.engenheiro), self.ao_placar_f1, porta_f1,
                                   self.ao_rival)
             self.f1.start()
         if ler_tela and not simular:
@@ -274,6 +277,7 @@ class App:
             lidas = [v for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
             tempos = [v["tempo_ms"] for v in lidas if not v["piloto"]]
             manual = preparo = None
+            frenagens = []
             locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
             melhor = min(tempos, default=None)
             rivais = treino.dos_rivais(melhor, [v for v in lidas if v["piloto"]])
@@ -288,12 +292,24 @@ class App:
                 locais["itens"] += treino.da_embreagem(outras[0] if outras else m)
             locais["itens"] += treino.dos_preparos(self.banco.por_preparo(pista, carro))
             preparo = self.banco.preparo_em_uso(carro)
+            frenagens = []
+            if m:
+                curvas = analise.guia(m["dados"], pontos)["curvas"]
+                frenagens = analise.frenagens(
+                    [{"de": f"volta {m['numero']}", "minha": True, "dados": m["dados"]}]
+                    + self.banco.para_frear(pista, carro, m["id"], 4), curvas)
+                if outras:
+                    locais["itens"] += treino.da_aderencia(analise.comparar(outras[0]["dados"], m["dados"], pontos)["curvas"])
+                locais["itens"] += treino.das_medidas((outras or [m])[:3], curvas, preparo)
             r = self.banco.rival(pista, carro) if m else None
             rivais = treino.contra(m, r, pontos) if r else []
-        mostrar = {"voltas": locais["itens"], "rivais": rivais, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
+        mostrar = {"voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
                    "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
         enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
-                  "cambio_manual_com_embreagem": manual, "modificacoes_do_carro": preparo, "contra_outro_piloto": rivais,
+                  "cambio_manual_com_embreagem": manual, "modificacoes_do_carro": preparo, "recomendacoes_ja_dadas": locais["itens"],
+                  "pontos_de_frenagem": [{"curva": f["curva"], "metros_antes_do_ponto_mais_lento": f["antes"],
+                                          "velocidade_kmh": f["vel"], "marcha": f["marcha"], "minima_kmh": f["vmin"],
+                                          "ele_freia_em_media_m_depois": f["voce"]} for f in frenagens], "contra_outro_piloto": rivais,
                   "melhor_volta": treino.relogio(melhor) if melhor else None,
                   "curvas_em_media_contra_a_melhor_volta": locais["curvas"]}
         return mostrar, enviar
@@ -381,6 +397,7 @@ class App:
             self.servidor_celular.shutdown()
             self.servidor_celular.server_close()
         self.definir_olho(False)
+        self.voz.fechar()
 
     def ao_completar(self, volta):
         try:
@@ -397,8 +414,10 @@ class App:
         try:
             melhor = self.banco.melhor_antes(ident)
             curvas = self.banco.comparar(ident, melhor[0])["curvas"] if melhor and not volta["largada"] else ()
+            ref = self.banco.guia(ident)
             self.engenheiro.volta(volta["numero"], volta["tempo_ms"], melhor and melhor[1], curvas,
-                                  self.banco.tempo_anterior(ident), self.banco.guia(ident))
+                                  self.banco.tempo_anterior(ident), ref,
+                                  treino.medidas_curtas(self.banco.medidas(ident, ref["curvas"])))
             if self.banco.manual(volta["carro"]):
                 total, sem = analise.reducoes({"t": [a[0] for a in volta["amostras"]], **{
                     c: [a[i] for a in volta["amostras"]] for c, i in (("acel", 4), ("freio", 5), ("marcha", 6))}})
@@ -420,7 +439,8 @@ class App:
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
-                          "tem_voz": self.voz.comando is not None, "duracao": self.engenheiro.duracao_min,
+                          "tem_voz": self.voz.funciona, "qual": self.voz.nome, "vozes": self.voz.opcoes(),
+                          "baixando": self.voz.baixando, "falha_voz": self.voz.falha, "frear": self.engenheiro.frear, "duracao": self.engenheiro.duracao_min,
                           "ia": self.engenheiro.ia is not None, "ia_falhou": self.engenheiro.ia_falhou,
                           "ao_vivo": self.engenheiro.ao_vivo, "posicao": self.engenheiro.posicao,
                           "carros": self.engenheiro.tela.get("carros"), "lider": self.engenheiro.tela.get("lider_s"),
@@ -447,10 +467,31 @@ class App:
                         "acel": round(p.acel), "freio": round(p.freio), "rpm": round(p.rpm), "volta": p.volta,
                         "total": p.total, "combustivel": round(p.combustivel, 1), "ultima": max(0, p.ultima),
                         "pneus": [round(x) for x in p.pneus], "agua": round(p.agua), "oleo": round(p.oleo),
-                        "na_pista": p.na_pista, "posicao": e.posicao}}
+                        "na_pista": p.na_pista, "posicao": e.posicao, **self._por_dentro(p, f1)}}
         if t and t[0] != conhecida:
             saida["tracado"] = [[round(x, 1), round(z, 1)] for x, z in t[1][::2]]
         return saida
+
+    def _por_dentro(self, p, f1):
+        """O resto do que o jogo informa sobre o carro."""
+        m = p.mais
+        if not m:
+            return {}
+        g = (self.separador_f1 if f1 else self.separador_gt7).forca
+
+        def arredondar(v, casas=0):
+            if v is None:
+                return None
+            return [arredondar(x, casas) for x in v] if isinstance(v, tuple) else round(v, casas)
+        saida = {c: arredondar(getattr(m, c), casas) for c, casas in (
+            ("turbo", 2), ("oleo_bar", 1), ("tanque", 0), ("volante", 0), ("abs", 0), ("tc", 0), ("torque", 0),
+            ("marchas", 3), ("freios", 0))}
+        return {**saida, "g": arredondar(g, 2), "deslize": m.deslize and [round(x * 100) for x in m.deslize],
+                "suspensao": m.suspensao and [round(x * 1000) for x in m.suspensao],
+                "altura": None if m.altura is None else round(m.altura * 1000),
+                **{c: getattr(m, c) for c in ("sugerida", "vmax", "luz", "auxilios", "fora", "categoria")},
+                "posicao_jogo": m.posicao if (m.posicao or 0) > 0 else None,
+                "hora": None if m.hora is None else m.hora // 60000 % 1440}
 
     def definir_ip(self, ip):
         if self.simular:
@@ -469,9 +510,23 @@ class App:
         if "ao_vivo" in d:
             self.engenheiro.ao_vivo = bool(d["ao_vivo"])
             self.banco.definir_ajuste("ao_vivo", "1" if d["ao_vivo"] else "0")
+        if "frear" in d:
+            if d["frear"] not in ("tudo", "hora", "nada"):
+                raise ValueError("opção desconhecida")
+            self.engenheiro.frear = d["frear"]
+            self.banco.definir_ajuste("frear", d["frear"])
         if "voz" in d:  # --mudo vale só para esta vez
             self.banco.definir_ajuste("voz", "1" if self.voz.ligada else "0")
         self.banco.definir_ajuste("duracao", str(duracao))
+
+    def definir_voz(self, nome):
+        self.voz.pedir(nome)
+        self.banco.definir_ajuste("qual_voz", nome)
+
+    def ouvir_voz(self):
+        if not self.voz.ligada:
+            raise ValueError("marque Falar em voz alta para ouvir")
+        self.voz.dizer("Oi! Sou eu, seu engenheiro. Curva 6: freie 120 metros antes do ápice, terceira marcha. Vamos juntos!")
 
     def abrir_tela(self):
         programa = achar_tela()
@@ -599,6 +654,10 @@ class Pedido(BaseHTTPRequestHandler):
             app.definir_jogo(str(d.get("jogo")))
         elif caminho == "/api/radio":
             app.definir_radio(d)
+        elif caminho == "/api/voz":
+            app.definir_voz(str(d.get("nome")))
+        elif caminho == "/api/ouvir":
+            app.ouvir_voz()
         elif caminho == "/api/tela":
             app.abrir_tela()
         elif caminho == "/api/manual":
@@ -657,7 +716,7 @@ class PedidoCelular(Pedido):
             time.sleep(1)            # desanima quem tenta adivinhar
             self.close_connection = True
             return self._responder(403, "Abra o endereço completo que aparece no TeleMatos do computador.", "text/plain")
-        if caminho in ("/api/encerrar", "/api/celular", "/api/tela", "/api/olho"):
+        if caminho in ("/api/encerrar", "/api/celular", "/api/tela", "/api/olho", "/api/voz", "/api/ouvir"):
             self.close_connection = True
             return self._responder(403, {"erro": "isso só dá para fazer no computador"})
         self._executar(acao)

@@ -1,7 +1,10 @@
 """Alinha voltas ao traçado da pista e compara duas voltas metro a metro."""
 import math
-from bisect import bisect_right
+from bisect import bisect_left, bisect_right
 
+from telemetria import LUZ, MEDIDAS, TCS
+
+INTEIRAS = ("fora", "aux", "sug")   # medidas que não têm meio-termo entre dois pontos
 PASSO = 5.0  # metros entre os pontos do traçado de referência
 
 
@@ -86,8 +89,13 @@ def _na_grade(v, grade, comprimento):
              for c in ("vel", "acel", "freio", "rpm")}
     for c in ("x", "z"):
         saida[c] = [round(_em(eixo, v[c], g), 2) for g in grade]
-    saida["marcha"] = [v["marcha"][min(bisect_right(eixo, g), len(eixo)) - 1] if g > 0 else v["marcha"][0]
-                       for g in grade]
+    for c in MEDIDAS:            # voltas antigas e de outros programas não têm
+        if c in v and c not in INTEIRAS:
+            saida[c] = [round(_em(eixo, v[c], g), 2) for g in grade]
+    onde = [max(0, min(bisect_right(eixo, g), len(eixo)) - 1) if g > 0 else 0 for g in grade]
+    for c in ("marcha",) + INTEIRAS:
+        if c in v:
+            saida[c] = [v[c][i] for i in onde]
     saida["t"] = [_em(eixo, v["t"], g) for g in grade]
     return saida
 
@@ -179,8 +187,89 @@ def guia(v, pista):
          "freada": _freada(grade, g["freio"], i, ap)} for i, ap, f in _trechos(g["vel"])]}
 
 
+def _faixa(v, inicio, fim):
+    return range(bisect_left(v["s"], inicio), max(bisect_right(v["s"], fim), bisect_left(v["s"], inicio) + 1))
+
+
+def frenagens(voltas, curvas):
+    """O melhor ponto de freada de cada curva: o da passagem mais rápida por ela, entre as voltas dadas.
+
+    `voltas`: [{"de": nome, "minha": bool, "dados"}], a referência primeiro. `curvas`: as de `guia`."""
+    saida = []
+    for k, c in enumerate(curvas):
+        passagens = []
+        for volta in voltas:
+            v = volta["dados"]
+            faixa = [i for i in _faixa(v, c["inicio"], c["fim"]) if i < len(v["s"])]
+            freou = next((i for i in faixa if v["s"][i] <= c["apice"] and v["freio"][i] > 10), None)
+            if freou is None or len(faixa) < 5:
+                continue
+            lento = min(faixa, key=lambda i: v["vel"][i])
+            if v["vel"][freou] - v["vel"][lento] < 20:
+                continue         # só um alívio: não vale um aviso
+            passagens.append({
+                "tempo": _em(v["s"], v["t"], c["fim"]) - _em(v["s"], v["t"], c["inicio"]), "s": v["s"][freou],
+                "vel": round(v["vel"][freou]), "vmin": round(v["vel"][lento]), "marcha": v["marcha"][lento],
+                "g": round(max(abs(v["gl"][i]) for i in faixa), 2) if "gl" in v else None,
+                "de": volta["de"], "minha": volta["minha"]})
+        if not passagens:
+            continue
+        m = min(passagens, key=lambda p: p["tempo"])
+        minhas = [p for p in passagens if p["minha"]]
+        media = sum(p["s"] for p in minhas) / len(minhas) if minhas else None
+        saida.append({"curva": k + 1, "s": round(m["s"], 1), "antes": max(0, 5 * round((c["apice"] - m["s"]) / 5)),
+                      "vel": m["vel"], "vmin": m["vmin"], "marcha": m["marcha"], "g": m["g"], "de": m["de"],
+                      "voce": None if media is None else round(media - m["s"]),
+                      "ganho": round(sum(p["tempo"] for p in minhas) / len(minhas) - m["tempo"], 2) if minhas else None})
+    return saida
+
+
+def ocorrencias(v, curvas):
+    """O que as medidas do carro mostraram em cada curva, em segundos: [{"curva", "travou_d", "patinou", ...}]."""
+    if "aux" not in v and "desl_d" not in v:
+        return []
+    n = len(v["s"])
+    nada = [0] * n
+    dd, dt, fora, aux = (v.get(c, nada) for c in ("desl_d", "desl_t", "fora", "aux"))
+    if sum(f >= 3 for f in fora) > n * 0.3:
+        fora = nada              # pista de terra ou neve: é assim mesmo
+    saida = []
+    for k, c in enumerate(curvas, 1):
+        faixa = [i for i in _faixa(v, c["inicio"], c["fim"]) if 0 < i < n]
+
+        def soma(vale):
+            return round(sum(v["t"][i] - v["t"][i - 1] for i in faixa if vale(i)), 2)
+        o = {"travou_d": soma(lambda i: v["freio"][i] >= 20 and v["vel"][i] > 30 and dd[i] <= -10),
+             "travou_t": soma(lambda i: v["freio"][i] >= 20 and v["vel"][i] > 30 and dt[i] <= -10),
+             "patinou": soma(lambda i: v["acel"][i] >= 40 and v["vel"][i] > 30 and max(dd[i], dt[i]) >= 10),
+             "fora": soma(lambda i: fora[i] >= 3),
+             "luz": soma(lambda i: aux[i] & LUZ), "tcs": soma(lambda i: aux[i] & TCS)}
+        minimo = {"luz": 0.5, "tcs": 0.8}
+        o = {nome: t for nome, t in o.items() if t >= minimo.get(nome, 0.09)}
+        if o:
+            saida.append({"curva": k, **o})
+    return saida
+
+
+def esforco(v, curvas):
+    """Os maiores números da volta: forças em G, com a curva em que aconteceram, turbo e pneus."""
+    if "gl" not in v:
+        return None
+    lado = max(range(len(v["gl"])), key=lambda i: abs(v["gl"][i]))
+    return {"lateral": abs(v["gl"][lado]), "freada": max(0, -min(v["gx"])), "aceleracao": max(0, max(v["gx"])),
+            "curva": next((k for k, c in enumerate(curvas, 1) if c["inicio"] <= v["s"][lado] <= c["fim"]), None),
+            "pneus_d": round(sum(v["pneu_d"]) / len(v["pneu_d"])) if "pneu_d" in v else None,
+            "pneus_t": round(sum(v["pneu_t"]) / len(v["pneu_t"])) if "pneu_t" in v else None,
+            "turbo": max(v["turbo"]) if "turbo" in v else None}
+
+
 def _menos(x, y):
     return None if x is None or y is None else round(x - y)
+
+
+def _pico(g, i, f):
+    """Maior força lateral no trecho, em G, ou None."""
+    return max(map(abs, g["gl"][i:f + 1])) if "gl" in g else None
 
 
 def _entre_linhas(ga, gb, mapa):
@@ -216,6 +305,7 @@ def comparar(a, b, pista):
         trechos.append({
             "inicio": round(grade[i], 1), "apice": round(grade[ap], 1), "fim": round(grade[f], 1),
             "dif": round(dif[f] - (dif[i] if k else 0), 3),
+            "g_a": _pico(ga, i, f), "g_b": _pico(gb, i, f),
             "vmin_a": min(ga["vel"][i:f + 1]), "vmin_b": min(gb["vel"][i:f + 1]),
             "freada": None if fa is None or fb is None else round(fa - fb),
             "solta": _menos(*(_solta(grade, g["freio"], i, ap, f) for g in (ga, gb))),

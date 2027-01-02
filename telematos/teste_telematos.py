@@ -209,7 +209,7 @@ class DePontaAPonta(unittest.TestCase):
 
     def test_tudo(self):
         sinal, quem = self.ps5.recvfrom(10)
-        self.assertEqual(sinal, b"A")
+        self.assertEqual(sinal, b"C")
         for i, d in enumerate(sequencia(Piloto(), 1, 2, grid=1)):
             self.ps5.sendto(cifrar(d), quem)
             if i % 20 == 0:
@@ -223,7 +223,8 @@ class DePontaAPonta(unittest.TestCase):
         while not any(f.startswith("Volta 2:") for f in falas) and time.time() < fim:  # o resumo sai logo depois
             time.sleep(0.05)
             falas = [m["texto"] for m in json.loads(self.pedir("/api/estado")[1])["radio"]["mensagens"]]
-        self.assertTrue(any(f.startswith("Volta 1:") for f in falas) and any(f.startswith("Volta 2:") for f in falas))
+        todas = [m["texto"] for m in self.app.voz.historico]
+        self.assertTrue(any(f.startswith("Volta 1:") for f in todas) and any(f.startswith("Volta 2:") for f in todas), todas)
         self.assertEqual(self.pedir("/api/comparar?a=1&b=99")[0], 404)
         self.assertEqual(self.pedir("/api/comparar?a=x")[0], 400)
         self.assertTrue(self.pedir("/api/csv?id=1")[1].startswith("tempo_s,distancia_m"))

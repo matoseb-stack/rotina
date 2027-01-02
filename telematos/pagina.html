@@ -90,10 +90,11 @@ dialog{border:1px solid var(--linha);border-radius:10px;background:var(--papel);
 dialog::backdrop{background:#0008}dialog h2{font-size:17px;margin-bottom:12px}dialog input:not([type=checkbox]){width:100%}#fpista,#fcarro{display:flex;gap:8px}#ilista{width:100%;margin-top:8px;height:auto;background-image:none}#lpistas{columns:3 240px;margin:8px 0 0;padding-left:18px}
 #falas{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}#falas li{padding:6px 0;border-bottom:1px solid var(--linha)}
 #falas time{color:var(--fraca);font-size:12px;margin-right:8px}#falas .u{font-weight:600}
-.opcoes{display:grid;gap:8px;justify-items:start}.opcoes input[type=number]{width:80px}
+.opcoes{display:grid;gap:8px;justify-items:start}.opcoes input[type=number]{width:80px}.opcoes>*{max-width:100%;min-width:0}.opcoes select{max-width:100%}#lqual select{width:100%;margin-bottom:6px}
 .endereco{font:600 19px var(--num);overflow-wrap:anywhere;user-select:all;margin:0}
 .vivos{display:grid;grid-template-columns:repeat(auto-fit,minmax(380px,1fr));gap:14px;align-items:start}.vivos .painel{margin:0}
 #vmapa,#vanel{height:330px}.medidores{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.forcas{display:grid;gap:12px;justify-items:center}.forcas svg{width:170px;height:170px}.forcas .medidores{width:100%}
 .medidores>div{background:var(--fundo);border-radius:8px;padding:8px 10px}.medidores b{display:block;font-size:19px}
 .tr{display:flex;gap:2px;min-width:260px}.tr span{background:var(--suave);border-radius:4px;font-size:12px;padding:2px 6px;overflow:hidden;white-space:nowrap}
 @media(min-width:900px){[data-painel="Classificação"]{grid-column:span 2}}tr.eu{background:var(--claro)}
@@ -168,7 +169,7 @@ details>summary{cursor:pointer;font-weight:600}
           <p class="ajuda" id="lmapa"></p></div>
         <div class="painel graf" id="gesq"></div>
         <div class="painel"><div id="setores"></div><p class="ajuda">Os setores são três partes iguais da pista: os jogos não informam os oficiais. Clique para aproximar.</p></div></div>
-      <div><div class="painel graf" id="gdir"></div></div>
+      <div><div class="painel graf" id="gdir"></div><div class="painel" id="pmais"><h3>Mais medidas</h3><div class="linha" id="bmais"></div></div></div>
     </div>
     <div class="painel rola" id="pcurvas"><h3>Curva a curva</h3><table id="curvas"><thead><tr><th>Curva</th><th class="n">Diferença</th><th class="n">Mínima</th><th class="n">Mínima da referência</th><th class="n">Freada</th><th class="n">Solta o freio</th><th class="n">Volta a acelerar</th></tr></thead><tbody></tbody></table>
       <p class="ajuda">Diferença com sinal + é tempo que você perdeu. Freada, Solta o freio e Volta a acelerar: metros depois (+) ou antes (−) da referência. Soltar o freio mais perto do ápice é o trail braking.</p></div>
@@ -181,6 +182,8 @@ details>summary{cursor:pointer;font-weight:600}
     <h2>Recomendações</h2><p class="ajuda" id="ralvo"></p>
     <h3>Das suas voltas</h3><ul id="rvoltas"></ul>
     <label id="lmanual" class="ajuda"><input type="checkbox" id="manual"> Dirijo este carro com embreagem (avisar sobre ponta-taco)</label>
+    <div id="pfrear" hidden><h3>Onde frear</h3><div class="rola"><table id="frear"><thead><tr><th>Curva</th><th class="n">Comece a frear</th><th class="n">Chegando a</th><th class="n">Marcha na curva</th><th class="n">Mínima</th><th class="n">Força lateral</th><th>Você costuma frear</th><th>De onde veio</th></tr></thead><tbody></tbody></table></div>
+      <p class="ajuda">O melhor ponto de cada curva é o da passagem mais rápida por ela, entre suas voltas recentes, a sua melhor e a de um rival com o mesmo carro. A distância é até o ápice, o ponto mais lento da curva. Clique em uma curva para ver o trecho em Análise.</p></div>
     <h3>Contra outros pilotos</h3><ul id="rrivais"></ul>
     <h3 id="rquando">Da internet</h3><ul id="rinternet"></ul>
     <div class="linha"><button id="buscar" class="forte"></button><a id="ryoutube" target="_blank" rel="noopener noreferrer">Vídeos no YouTube</a><a id="rgoogle" target="_blank" rel="noopener noreferrer">Pesquisar no Google</a></div>
@@ -199,6 +202,8 @@ details>summary{cursor:pointer;font-weight:600}
   <div class="vivos">
     <div class="painel" data-painel="Mapa"><h3>Mapa da pista</h3><svg id="vmapa" role="img" aria-label="Carros no mapa"></svg><p class="ajuda" id="vsem"></p></div>
     <div class="painel" data-painel="Carro"><h3>Seu carro</h3><div class="medidores" id="vcarro"></div></div>
+    <div class="painel" data-painel="Forças"><h3>Forças e rodas</h3><div class="forcas"><svg id="vforca" viewBox="-60 -60 120 120" role="img" aria-label="Força G para os lados, freando e acelerando"></svg><div class="medidores" id="vrodas"></div></div><p class="ajuda" id="avforca"></p></div>
+    <div class="painel" data-painel="Motor e câmbio"><h3>Motor e câmbio</h3><div class="medidores" id="vmotor"></div></div>
     <div class="painel" id="radio" data-painel="Engenheiro"><h3>Engenheiro <span class="rot" id="posicao"></span></h3><ul id="falas" aria-live="polite"></ul><p class="ajuda" id="avisoradio"></p></div>
     <div class="painel rola" data-painel="Classificação"><h3>Classificação</h3><div id="vclas"></div></div>
     <div class="painel" data-painel="Anel"><h3>Distância na pista</h3><svg id="vanel" role="img" aria-label="Posição de cada carro ao longo da volta"></svg></div>
@@ -228,8 +233,8 @@ details>summary{cursor:pointer;font-weight:600}
   <div class="cab"><h2>Ajustes</h2></div>
   <div class="cartoes">
     <form id="fip" class="cartao"><h3>PS5</h3><label for="ip">IP do PS5, necessário para o GT7</label><div class="linha" style="padding-top:0"><input id="ip" inputmode="decimal" placeholder="192.168.0.50"><button>Salvar</button></div></form>
-    <div class="cartao"><h3>Engenheiro</h3><div class="opcoes"><label><input type="checkbox" id="voz">Falar em voz alta</label><label id="lvozaqui" hidden><input type="checkbox" id="vozaqui">Falar neste celular</label>
-      <label><input type="checkbox" id="aovivo">Dicas curva a curva</label><label id="lolho" title="A IA lê a posição e as distâncias em fotos da tela do jogo."><input type="checkbox" id="olho">Ver a tela do PS5</label>
+    <div class="cartao"><h3>Engenheiro</h3><div class="opcoes"><label><input type="checkbox" id="voz">Falar em voz alta</label><span id="lqual"><label>Voz <select id="qual"></select></label> <button type="button" id="ouvir">Ouvir</button></span><span class="ajuda" id="avisovoz"></span><label id="lvozaqui" hidden><input type="checkbox" id="vozaqui">Falar neste celular</label>
+      <label><input type="checkbox" id="aovivo">Dicas curva a curva</label><label>Onde frear <select id="selfrear"><option value="tudo">Dizer o ponto e “Freia!” na hora</option><option value="hora">Só “Freia!” na hora</option><option value="nada">Não avisar</option></select></label><label id="lolho" title="A IA lê a posição e as distâncias em fotos da tela do jogo."><input type="checkbox" id="olho">Ver a tela do PS5</label>
       <label title="Só para corridas por tempo. Zero desliga.">Corrida por tempo: <input type="number" id="duracao" min="0" max="1440"> min</label></div></div>
     <div class="cartao"><h3>Aparência e unidades</h3><div class="opcoes"><label>Tema <select id="tema"><option value="">Igual ao sistema</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
       <label>Velocidade <select id="uvel"><option value="km/h">km/h</option><option value="mph">mph</option></select></label><label>Temperatura <select id="utemp"><option value="°C">°C</option><option value="°F">°F</option></select></label></div></div>
@@ -517,28 +522,33 @@ async function lerNotas(){dados.notas=(await api('voltas')).notas;mostrar()}
 const E=46,D=10,indice=s=>{let i=0,f=c.s.length-1;while(i<f){const m=i+f>>1;c.s[m]<s?i=m+1:f=m}return i>0&&s-c.s[i-1]<c.s[i]-s?i-1:i};
 function passos(mi,ma,n){const r=(ma-mi)/n||1,p=10**Math.floor(Math.log10(r)),q=[1,2,5,10].find(k=>k*p>=r)*p,s=[];for(let v=Math.ceil(mi/q)*q;v<=ma+1e-9;v+=q)s.push(+v.toFixed(6));return s}
 let graficos=[],largura={};
+// [medida, nome curto, título do gráfico, casas decimais]
+const MAIS=[['gl','Força lateral','Força lateral (G): + é curva para a direita',2],['gx','Freada e aceleração','Força freando (−) e acelerando (+), em G',2],['volante','Volante','Volante (graus): + é para a direita',0],['desl_d','Deslize dianteiro','Deslize das rodas da frente (%): − travando',0],['desl_t','Deslize traseiro','Deslize das rodas de trás (%): − travando, + patinando',0],['abs','ABS','Freio que o ABS tirou (%)',0],['tc','Controle de tração','Acelerador que o controle de tração tirou (%)',0],['susp_d','Suspensão dianteira','Suspensão da frente (mm)',0],['susp_t','Suspensão traseira','Suspensão de trás (mm)',0],['pneu_d','Pneus dianteiros','Temperatura dos pneus da frente (°C)',0],['pneu_t','Pneus traseiros','Temperatura dos pneus de trás (°C)',0],['turbo','Turbo','Pressão do turbo (bar)',2],['alt','Altitude','Altitude da pista (m)',0],['fora','Rodas fora','Rodas fora do asfalto',0]];
+const casasDe=Object.fromEntries(MAIS.map(m=>[m[0],m[3]])),ligadas=new Set((guardado('medidas')??'gl,gx').split(',').filter(Boolean));
 const faixaZ=()=>zoom||[0,c.comprimento];
 function desenhar(){
   if(!c||vista!=='analise')return;
   const so=!refs.length,u=un().vel;graficos=[];$('inteira').hidden=!zoom;
   pintar($('gesq'),so?[]:[['Distância entre as linhas (m): acima de zero, você está à direita da outra volta',130,'linha'],['Diferença (s): acima de zero, você está perdendo',150,'dif']]);
   $('gesq').hidden=so;
-  pintar($('gdir'),[[`Velocidade (${u})`,270,'vel'],['Acelerador (%)',125,'acel'],['Freio (%)',125,'freio'],['Marcha',110,'marcha'],['RPM',130,'rpm']]);
+  const tem=MAIS.filter(([k])=>series().some(x=>x.d[k]));$('pmais').hidden=!tem.length;
+  $('bmais').replaceChildren(...tem.map(([k,curto])=>el('button',{className:'marca',textContent:curto,ariaPressed:String(ligadas.has(k)),onclick:()=>{ligadas.has(k)?ligadas.delete(k):ligadas.add(k);guardar('medidas',[...ligadas].join(','));desenhar()}})));
+  pintar($('gdir'),[[`Velocidade (${u})`,270,'vel'],['Acelerador (%)',125,'acel'],['Freio (%)',125,'freio'],['Marcha',110,'marcha'],['RPM',130,'rpm'],...tem.filter(([k])=>ligadas.has(k)).map(([k,,nome])=>[nome,130,k])]);
   mapa();
 }
 function pintar(cx,uso){
   const st=getComputedStyle(cx),w=cx.clientWidth-parseFloat(st.paddingLeft)-parseFloat(st.paddingRight);largura[cx.id]=w;cx.replaceChildren();if(w<50)return;
   const [z0,z1]=faixaZ(),X=s=>E+(s-z0)/(z1-z0)*(w-E-D),i0=Math.max(0,indice(z0)-1),i1=Math.min(c.s.length-1,indice(z1)+1),ss=series();
   uso.forEach(([nome,h,k],q)=>{
-    const rel=k==='dif'||k==='linha',fim=q===uso.length-1,ls=ss.filter(x=>!rel||x[k]).map(x=>({cor:x.cor,y:rel?x[k]:k==='vel'?x.d.vel.map(vel):x.d[k]}));
+    const rel=k==='dif'||k==='linha',fim=q===uso.length-1,mais=k in casasDe,ls=ss.filter(x=>rel?x[k]:x.d[k]).map(x=>({cor:x.cor,y:rel?x[k]:k==='vel'?x.d.vel.map(vel):x.d[k]}));
     let mi=Infinity,ma=-Infinity;for(const{y}of ls)for(let i=i0;i<=i1;i++){mi=Math.min(mi,y[i]);ma=Math.max(ma,y[i])}
-    if(k==='acel'||k==='freio'){mi=0;ma=100}else if(k==='marcha'){mi=0;ma+=.5}else if(rel){mi=Math.min(mi,0);ma=Math.max(ma,0);const f=Math.max(k==='linha'?.8:.05,(ma-mi)*.1);mi-=f;ma+=f}else{const f=(ma-mi)*.06||5;mi=Math.max(0,mi-f);ma+=f}
+    if(k==='acel'||k==='freio'){mi=0;ma=100}else if(k==='marcha'){mi=0;ma+=.5}else if(rel){mi=Math.min(mi,0);ma=Math.max(ma,0);const f=Math.max(k==='linha'?.8:.05,(ma-mi)*.1);mi-=f;ma+=f}else if(mais){const f=Math.max((ma-mi)*.08,10**-casasDe[k]);mi-=f;ma+=f}else{const f=(ma-mi)*.06||5;mi=Math.max(0,mi-f);ma+=f}
     const Y=v=>h-4-(v-mi)/(ma-mi)*(h-8),H=h+(fim?20:0),g=sv('svg',{height:H,viewBox:`0 0 ${w} ${H}`,role:'img','aria-label':nome}),id=cx.id+q,cp=sv('clipPath',{id});
     cp.append(sv('rect',{x:E,y:0,width:w-E-D,height:h}));g.append(cp);
-    for(const v of passos(mi,ma,h>120?5:2))g.append(sv('line',{x1:E,x2:w-D,y1:Y(v),y2:Y(v),...rel&&v===0?{stroke:'var(--v0)'}:{stroke:'var(--linha)','stroke-dasharray':'4 3'}}),sv('text',{x:E-6,y:Y(v)+4,'text-anchor':'end'},rel?sinal(v,ma-mi<1?2:1).replace(/,0+$/,''):num(v)));
+    for(const v of passos(mi,ma,h>120?5:2))g.append(sv('line',{x1:E,x2:w-D,y1:Y(v),y2:Y(v),...rel&&v===0?{stroke:'var(--v0)'}:{stroke:'var(--linha)','stroke-dasharray':'4 3'}}),sv('text',{x:E-6,y:Y(v)+4,'text-anchor':'end'},rel?sinal(v,ma-mi<1?2:1).replace(/,0+$/,''):num(v,mais&&ma-mi<5?1:0)));
     if(k==='vel')c.curvas.forEach((u,n)=>{const x=X(u.apice);if(x>E+6&&x<w-D-6)g.append(sv('text',{x,y:h-6,'text-anchor':'middle'},n+1))});
     if(k==='vel'||k==='dif')notas().forEach((n,i)=>{const x=X(n.s);if(x>=E&&x<=w-D){const t=sv('text',{x,y:11,'text-anchor':'middle',style:'font-weight:700;fill:var(--tinta)'},String.fromCharCode(65+i%26));t.append(sv('title',{},n.texto));g.append(sv('line',{x1:x,x2:x,y1:14,y2:h,stroke:'var(--fraca)','stroke-dasharray':'2 3'}),t)}});
-    for(const{y,cor}of[...ls].reverse()){let p='';for(let i=i0;i<=i1;i++){const x=X(c.s[i]).toFixed(1),v=Y(y[i]).toFixed(1);p+=i===i0?`M${x} ${v}`:k==='marcha'?`H${x}V${v}`:`L${x} ${v}`}g.append(sv('path',{d:p,class:'l',stroke:`var(${cor})`,'clip-path':`url(#${id})`}))}
+    for(const{y,cor}of[...ls].reverse()){let p='';for(let i=i0;i<=i1;i++){const x=X(c.s[i]).toFixed(1),v=Y(y[i]).toFixed(1);p+=i===i0?`M${x} ${v}`:k==='marcha'||k==='fora'?`H${x}V${v}`:`L${x} ${v}`}g.append(sv('path',{d:p,class:'l',stroke:`var(${cor})`,'clip-path':`url(#${id})`}))}
     g.append(sv('path',{d:`M${E} 0V${h}H${w-D}`,stroke:'var(--fraca)',fill:'none'}));
     if(fim)for(const s of passos(z0,z1,Math.max(3,Math.floor(w/130)))){const x=X(s);g.append(sv('text',{x:Math.min(x,w-26),y:h+15,'text-anchor':'middle'},num(s)+' m'))}
     const faixa=sv('rect',{y:0,height:h,fill:'var(--v1)',opacity:.18,width:0}),cur=sv('line',{y1:0,y2:h,stroke:'var(--fraca)',visibility:'hidden'}),bolas=ls.map(l=>sv('circle',{r:4,fill:`var(${l.cor})`,stroke:'var(--papel)',visibility:'hidden'}));
@@ -553,7 +563,7 @@ function ler(s){
   const i=indice(s);
   for(const g of graficos){const x=g.X(c.s[i]);g.cur.setAttribute('x1',x);g.cur.setAttribute('x2',x);g.cur.setAttribute('visibility','visible');
     g.bolas.forEach((b,k)=>{b.setAttribute('cx',x);b.setAttribute('cy',g.Y(g.ls[k].y[i]));b.setAttribute('visibility','visible')});
-    g.val.replaceChildren(...g.ls.map(l=>el('b',{style:`--c:var(${l.cor})`,textContent:g.k==='dif'?sinal(l.y[i],3):g.k==='linha'?num(Math.abs(l.y[i]),1)+(l.y[i]>=0?' m à direita':' m à esquerda'):num(l.y[i])})),...g===graficos[0]?[el('span',{textContent:num(c.s[i])+' m'})]:[])}
+    g.val.replaceChildren(...g.ls.map(l=>el('b',{style:`--c:var(${l.cor})`,textContent:g.k==='dif'?sinal(l.y[i],3):g.k==='linha'?num(Math.abs(l.y[i]),1)+(l.y[i]>=0?' m à direita':' m à esquerda'):num(l.y[i],casasDe[g.k]||0)})),...g===graficos[0]?[el('span',{textContent:num(c.s[i])+' m'})]:[])}
   series().forEach((x,k)=>{const p=$('p'+k);p?.setAttribute('transform',`translate(${x.d.x[i]} ${x.d.z[i]})`);p?.setAttribute('visibility','visible')});
 }
 function apagarCursor(){for(const g of graficos){g.cur.setAttribute('visibility','hidden');for(const b of g.bolas)b.setAttribute('visibility','hidden');g.val.replaceChildren()}for(let k=0;k<4;k++)$('p'+k)?.setAttribute('visibility','hidden')}
@@ -620,6 +630,7 @@ function mostrarVivo(v){
   const q=(r,t)=>el('div',{},el('span',{className:'rot',textContent:r}),el('b',{textContent:t}));
   $('vcarro').replaceChildren(...e?[q('Velocidade',num(vel(e.vel))+' '+un().vel),q('Marcha',e.marcha||'N'),q('RPM',num(e.rpm)),q('Acelerador',e.acel+'%'),q('Freio',e.freio+'%'),q('Combustível',num(e.combustivel,1)+(v.fonte==='F1'?' kg':' L')),q('Volta',Math.max(0,e.volta)+(e.total?' de '+e.total:'')),q('Última volta',e.ultima?tempo(e.ultima):'–'),q('Posição',e.posicao?e.posicao+'º':'–'),
     ...e.pneus.map((t,i)=>q('Pneu '+(v.fonte==='F1'?['TE','TD','DE','DD']:['DE','DD','TE','TD'])[i],num(temp(t))+' '+un().temp))]:[el('p',{className:'ajuda',textContent:'Sem dados agora.'})]);
+  porDentro(e,q,v.fonte==='F1');
   const aviso=t=>el('p',{className:'ajuda',textContent:t}),so=!e?'Sem dados agora.':'O GT7 não envia os outros carros. Este painel funciona com o F1.',melhor=Math.min(...cs.map(x=>x.melhor||1/0));
   $('vclas').replaceChildren(cs.length?tabela(['Pos','Piloto','>Volta','>Líder','>Da frente','>Última','>Melhor','Pneu'],cs.map(x=>el('tr',{className:x.eu?'eu':''},cel(x.pos),cel([x.nome,...x.box?[' ',el('span',{className:'selo',textContent:'box'})]:[]]),cel(x.volta,'n'),cel(x.pos===1?'–':seg(x.lider_s),'n mono'),cel(x.pos===1?'–':seg(x.frente_s),'n mono'),cel(x.ultima?tempo(x.ultima):'–','n mono'),cel(x.melhor?el('span',{className:x.melhor===melhor?'rec':'',textContent:tempo(x.melhor)}):'–','n mono'),cel(x.pneu?`${x.pneu} (${x.idade})`:'–')))):aviso(so));
   const an=$('vanel'),anel=cs.filter(x=>x.onde!=null);an.style.display=anel.length?'':'none';
@@ -628,6 +639,34 @@ function mostrarVivo(v){
   $('vvoltas').replaceChildren(cs.length?tabela(['Piloto','>Últimas 5 voltas, da mais antiga para a mais nova'],cs.map(x=>el('tr',{className:x.eu?'eu':''},cel(x.nome),cel(x.voltas.slice(-5).map(([,t])=>tempo(t)).join('   ')||'–','n mono')))):aviso(so));
   const tot=Math.max(1,...cs.map(x=>x.volta));
   $('vpneus').replaceChildren(cs.length?tabela(['Piloto','Voltas em cada jogo'],cs.map(x=>el('tr',{className:x.eu?'eu':''},cel(x.nome),cel(el('div',{className:'tr'},...x.trechos.map(t=>{const n=t.ate-t.de+1;return el('span',{style:`width:${n/tot*100}%`,title:`${t.pneu||'Pneu'}: voltas ${t.de} a ${t.ate}`,textContent:`${t.pneu||'Pneu'} · ${n}`})})))))):aviso(so));
+}
+const RODAS=['DE','DD','TE','TD'];
+function porDentro(e,q,f1){
+  const tem=e?.g,s=$('vforca');s.style.display=tem?'':'none';
+  $('avforca').textContent=!e?'Sem dados agora.':!tem?'O jogo não enviou estas medidas.':'O ponto mostra para onde os pneus empurram o carro: para os lados nas curvas, para baixo freando, para cima acelerando. Cada círculo é 1 G.';
+  if(tem){const G=18,c=(v,l=3)=>Math.max(-l,Math.min(l,v))*G;s.replaceChildren(...[1,2,3].map(n=>sv('circle',{r:n*G,fill:'none',stroke:'var(--linha)'})),sv('path',{d:'M-56 0H56M0-56V56',stroke:'var(--linha)'}),sv('circle',{cx:c(e.g[0]),cy:-c(e.g[1]),r:5,fill:'var(--v0)',stroke:'var(--papel)','stroke-width':1.5}))}
+  const estado=d=>d<=-10&&e.freio>=20?'travando':d>=10&&e.acel>=40?'patinando':'firme',pct=v=>v+'%';
+  $('vrodas').replaceChildren(...tem?[q('Para o lado',num(Math.abs(e.g[0]),2)+' G'),q(e.g[1]<0?'Freando':'Acelerando',num(Math.abs(e.g[1]),2)+' G'),
+    ...e.deslize?e.deslize.map((d,i)=>q('Roda '+RODAS[i],estado(d))):[],...e.fora!=null?[q('Fora do asfalto',e.fora+' de 4')]:[],
+    ...e.volante!=null?[q('Volante',Math.abs(e.volante)+'°'+(e.volante>2?' direita':e.volante<-2?' esquerda':''))]:[],
+    ...e.abs!=null?[q('ABS tirou',pct(e.abs)),q('Tração tirou',pct(e.tc))]:[],
+    ...e.suspensao?e.suspensao.map((d,i)=>q('Suspensão '+RODAS[i],d+' mm')):[],...e.altura?[q('Altura do carro',e.altura+' mm')]:[],
+    ...e.freios?e.freios.map((t,i)=>q('Freio '+RODAS[i],num(temp(t))+' '+un().temp)):[]]:[]);
+  const bar=v=>num(v,2)+' bar',lista=[];
+  if(e){
+    if(e.turbo>-.99&&e.turbo!=null)lista.push(q('Turbo',bar(Math.max(0,e.turbo))));
+    if(e.luz)lista.push(q('Trocar marcha em',num(e.luz)+' rpm'));
+    if(e.sugerida)lista.push(q('Marcha sugerida',e.sugerida));
+    if(e.oleo_bar!=null)lista.push(q('Pressão do óleo',bar(e.oleo_bar)),q('Óleo',num(temp(e.oleo))+' '+un().temp),q('Água',num(temp(e.agua))+' '+un().temp));
+    if(e.torque)lista.push(q('Torque do motor',num(e.torque)+' Nm'));
+    if(e.tanque)lista.push(q('Tanque cheio',num(e.tanque)+(f1?' kg':' L')));
+    if(e.vmax>0)lista.push(q('Máxima calculada',num(vel(e.vmax))+' '+un().vel));
+    if(e.auxilios!=null)lista.push(q('Ajudas agindo',[e.auxilios&1&&'tração',e.auxilios&2&&'estabilidade',e.auxilios&8&&'freio de mão'].filter(Boolean).join(', ')||'nenhuma'));
+    if(e.marchas?.length)lista.push(...e.marchas.map((r,i)=>q(`Relação da ${i+1}ª`,num(r,3))));
+    if(e.categoria)lista.push(q('Categoria',e.categoria));
+    if(e.posicao_jogo)lista.push(q('Posição enviada pelo jogo',e.posicao_jogo+'º'));
+    if(e.hora!=null)lista.push(q('Hora na pista',String(e.hora/60|0).padStart(2,'0')+':'+String(e.hora%60).padStart(2,'0')))}
+  $('vmotor').replaceChildren(...lista.length?lista:[el('p',{className:'ajuda',textContent:'Sem dados agora.'})]);
 }
 const bola=(x,y,r,p)=>{const g=sv('g',{transform:`translate(${x} ${y})`});g.append(sv('circle',{r:p.eu?r*1.15:r,fill:p.eu?'var(--v0)':'var(--azul)',stroke:'var(--papel)','stroke-width':r*.2}),sv('text',{'text-anchor':'middle','dominant-baseline':'central',style:`font-size:${r*1.15}px;fill:#fff;font-weight:600`},p.pos),sv('title',{},p.nome||'Você'));return[g]};
 const arrumar=[];
@@ -646,9 +685,16 @@ function radio(r){
     el('time',{textContent:new Date(m.hora*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}),m.texto)):[el('li',{textContent:'Em silêncio até você entrar na pista.'})])}
   $('voz').checked=r.voz&&r.tem_voz;$('voz').disabled=!r.tem_voz;
   $('aovivo').checked=r.ao_vivo;
+  if(meu($('selfrear')))$('selfrear').value=r.frear;
+  $('lqual').hidden=!r.tem_voz&&!r.vozes.length;
+  if(meu($('qual'))){const op=r.vozes.map(v=>v.id+v.instalada+v.nome).join()+(r.tem_voz?'':'-');
+    if($('qual').dataset.op!==op){$('qual').dataset.op=op;$('qual').replaceChildren(...r.tem_voz?[]:[el('option',{value:'',textContent:'Escolha'})],...r.vozes.map(v=>el('option',{value:v.id,textContent:v.nome+(v.instalada?'':' · baixar, 67 MB')})))}
+    $('qual').value=r.baixando||(r.tem_voz?r.qual:'')}
+  $('qual').disabled=!!r.baixando;$('ouvir').disabled=!r.voz||!r.tem_voz||!!r.baixando;
+  $('avisovoz').textContent=r.baixando?'Baixando a voz…':r.falha_voz||'';
   embaralhar($('posicao'),r.posicao?`${r.posicao}º${r.carros?' de '+r.carros:''}${r.lider!=null&&r.posicao>1?` · líder a ${r.lider.toFixed(1).replace('.',',')} s`:''}`:'');
   if(meu($('duracao')))$('duracao').value=r.duracao;
-  $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, instale: sudo apt-get install -y espeak-ng',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.'),r.aviso].filter(Boolean).join(' ');
+  $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, escolha uma voz em Ajustes.',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.'),r.aviso].filter(Boolean).join(' ');
 }
 // Jogo sem telemetria usa os nomes escritos; nos outros, a pista e o carro da volta aberta.
 const alvo=()=>pelaTela?{pista:$('apista').value.trim(),carro:$('acarro').value.trim()}:{pista:volta(a)?.pista,carro:volta(a)?.carro};
@@ -660,6 +706,9 @@ async function recomendar(){
   if(n!==pedidoRec)return;
   $('rec').hidden=false;
   $('rvoltas').replaceChildren(...(r.voltas.length?r.voltas:['Faça mais uma volta completa para aparecerem aqui.']).map(x=>el('li',{textContent:x})));
+  $('pfrear').hidden=!r.frenagens?.length;
+  $('frear').querySelector('tbody').replaceChildren(...(r.frenagens||[]).map(f=>el('tr',{className:'vai',onclick:tentar(async()=>{await analisar(a,refs);const u=c?.curvas[f.curva-1];if(u){zoom=[u.inicio,u.fim];desenhar()}})},cel(el('button',{className:'t',textContent:f.curva,ariaLabel:`Ver a curva ${f.curva} em Análise`})),cel(num(f.antes)+' m antes','n'),cel(num(vel(f.vel))+' '+un().vel,'n'),cel(f.marcha?f.marcha+'ª':'–','n'),cel(num(vel(f.vmin))+' '+un().vel,'n'),cel(f.g==null?'–':num(f.g,2)+' G','n'),
+    cel(f.voce==null?'–':Math.abs(f.voce)<5?'no ponto':`${Math.abs(f.voce)} m ${f.voce<0?'mais cedo':'mais tarde'}`),cel(f.de))));
   $('rrivais').replaceChildren(...(r.rivais.length?r.rivais:[{gt7:'Nenhuma volta importada nesta pista. Peça a um amigo o CSV da volta dele, baixado no TeleMatos, ou importe, em Voltas, um arquivo do TRACE ou do GT7 Datalogger.',f1:'No Contra o Relógio, escolha um rival na classificação do jogo e dê uma volta: a dele aparece aqui. Também dá para importar o CSV de um amigo.'}[jogo]||'Anote acima o tempo de outro piloto, com o nome dele, para comparar.']).map(x=>el('li',{textContent:x})));
   $('ralvo').textContent=pelaTela?'':`${nomeP(volta(a))} · ${nomeC(volta(a))}. Para mudar, abra outra volta em Voltas.`;$('lmanual').hidden=jogo!=='gt7';$('manual').checked=!pelaTela&&dados.manuais.includes(volta(a)?.carro);
   $('rquando').textContent='Da internet'+(r.internet?' · '+quando(r.internet.quando):'');
@@ -720,6 +769,9 @@ $('arquivo').onchange=tentar(async()=>{
   await recarregar();const v=volta(j.id),minha=melhorDe(minhas(dados.voltas).filter(o=>o.pista===v.pista));
   await(minha?analisar(minha.id,[v.id]):analisar(v.id))});
 $('manual').onchange=tentar(async()=>{const v=volta(a);if(v){await api('manual',{id:v.carro,manual:$('manual').checked});dados.manuais=(await api('voltas')).manuais;await recomendar()}});
+$('selfrear').onchange=tentar(()=>api('radio',{frear:$('selfrear').value}));
+$('qual').onchange=tentar(async()=>{const nome=$('qual').value;$('qual').blur();if(nome)await api('voz',{nome})});
+$('ouvir').onclick=tentar(()=>api('ouvir',{}));
 $('vozaqui').onchange=()=>{if($('vozaqui').checked)falarAqui([{texto:'Rádio ligado.'}]);else speechSynthesis.cancel()};
 $('bcelular').onclick=tentar(()=>api('celular',{ligar:true}));
 $('fcelular').onclick=tentar(async()=>{if(confirm('Desligar? O endereço atual deixa de funcionar.'))await api('celular',{ligar:false})});

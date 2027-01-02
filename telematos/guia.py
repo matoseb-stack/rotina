@@ -3,6 +3,10 @@ from analise import PASSO, _em, _no_segmento
 
 ANTES = 5.0      # segundos antes da freada em que a dica é dita
 TARDE = 2.5      # com menos que isto não dá tempo de ouvir
+CEDO = 3.5       # segundos: com menos que isto não dá para dizer o ponto de freada inteiro
+NA_HORA = 0.5    # segundos antes do ponto em que sai o "Freia!": o tempo de ouvir e mexer o pé
+SEGUIDOS = 6     # pacotes seguidos (um décimo de segundo) com a roda travada ou patinando para valer
+MARCHAS = "primeira segunda terceira quarta quinta sexta sétima oitava".split()
 LONGE = 60       # metros: diferença maior ao soltar o freio é outra forma de fazer a curva, não trail braking
 MINIMO = 0.1     # segundos ganhos ou perdidos numa curva para valer um comentário
 
@@ -45,6 +49,8 @@ class Guia:
         """`ref` vem de Banco.guia. `dicas`: pares (distância do meio da curva, texto)."""
         self.ref = ref
         self.carro = ref["carro"]
+        self.alvos = {f["curva"] - 1: f for f in ref.get("frenagens", ())}
+        self.frear = "tudo"     # dizer onde frear: "tudo", "hora" (só o "Freia!") ou "nada"
         self.dicas = {}
         self.por_distancia(dicas)
         self.nova_volta()
@@ -61,12 +67,15 @@ class Guia:
     def nova_volta(self):
         self.i, self.k = 0, 0
         self.perdido = False
-        self.ditas = set()
+        self.ditas, self.avisadas = set(), set()
+        self.s = None           # onde o carro está na volta
         self._nova_curva(None)
 
     def _nova_curva(self, atraso):
         self.entrada = atraso   # quanto já perdia ao entrar na curva
         self.freou, self.vmin = None, 1e9
+        self.seguidos = {"frente": 0, "trás": 0, "saída": 0}
+        self.rodas = set()      # quais delas passaram do limite nesta curva
         self.comentou = False
 
     def _onde(self, p):
@@ -90,7 +99,7 @@ class Guia:
         r = self.ref
         if self.perdido or self.k >= len(r["curvas"]):
             return None
-        s = self._onde(p)
+        s = self.s = self._onde(p)
         if s is None:       # saiu do traçado, foi ao box ou é outra pista: cala até a próxima volta
             self.perdido = True
             return None
@@ -107,16 +116,64 @@ class Guia:
         self.vmin = min(self.vmin, p.vel * 3.6)
         if self.freou is None and p.freio > 10 and c["inicio"] <= s <= c["apice"]:
             self.freou = s
+        self._rodas(p)
         for k in (self.k, self.k + 1):  # a dica da próxima curva sai ainda na saída desta
-            if k in self.dicas and k not in self.ditas and r["curvas"][k]["freada"] is not None:
-                falta = self._t(r["curvas"][k]["freada"]) - t_ref
-                if TARDE < falta <= ANTES:
-                    self.ditas.add(k)
-                    return f"Curva {k + 1}: {self.dicas[k]}."
+            if k in self.ditas or k >= len(r["curvas"]):
+                continue
+            alvo, dica = self.alvos.get(k) if self.frear == "tudo" else None, self.dicas.get(k)
+            ponto = alvo["s"] if alvo else r["curvas"][k]["freada"] if dica else None
+            if ponto is None:
+                continue
+            falta = self._t(ponto) - t_ref
+            if (TARDE if dica else CEDO) < falta <= ANTES:
+                self.ditas.add(k)
+                return f"Curva {k + 1}: {self._instrucao(alvo, dica)}."
         if not self.comentou and t_ref >= max(self._t(c["apice"]) + 1.5, self._t(c["fim"]) - ANTES):
             self.comentou = True
             return self._comentar(self.k, atraso)
         return None
+
+    @staticmethod
+    def _instrucao(alvo, dica):
+        """Onde frear. Se a dica é sobre outra coisa, ela vale mais: o "Freia!" sai de qualquer jeito."""
+        if not alvo or (dica and not dica.startswith("freie uns")):
+            return dica
+        onde = f"{alvo['antes']} metros antes do ápice"
+        if dica:
+            return f"freie mais {'tarde' if dica.endswith('tarde') else 'cedo'}, {onde}"
+        marcha = MARCHAS[alvo["marcha"] - 1] if 0 < alvo["marcha"] <= len(MARCHAS) else None
+        return f"freie {onde}" + (f", {marcha} marcha" if marcha else "")
+
+    def hora_de_frear(self, p):
+        """Verdadeiro uma vez por curva, no instante de pisar. Chame depois de `passo`."""
+        if self.frear == "nada" or self.perdido or self.s is None:
+            return False
+        for k in (self.k, self.k + 1):
+            alvo = self.alvos.get(k)
+            if not alvo or k in self.avisadas:
+                continue
+            falta = (alvo["s"] - self.s) / max(p.vel, 5)
+            if falta <= NA_HORA:
+                self.avisadas.add(k)
+                return falta > -0.2 and p.freio <= 10     # já freando ou já passou: cala
+        return False
+
+    def _rodas(self, p):
+        d = p.mais and p.mais.deslize
+        if not d or p.vel < 8:
+            return
+        for nome, passou in (("frente", p.freio >= 20 and min(d[:2]) < -0.1), ("trás", p.freio >= 20 and min(d[2:]) < -0.1),
+                             ("saída", p.acel >= 40 and max(d) > 0.1)):
+            self.seguidos[nome] = self.seguidos[nome] + 1 if passou else 0
+            if self.seguidos[nome] >= SEGUIDOS:
+                self.rodas.add(nome)
+
+    def _por_que(self):
+        for nome, texto in (("frente", " Travou a roda da frente na freada."), ("trás", " Travou a roda de trás na freada."),
+                            ("saída", " Patinou na saída.")):
+            if nome in self.rodas:
+                return texto
+        return ""
 
     def _t(self, s):
         return _em(self.ref["s"], self.ref["t"], s)
@@ -128,8 +185,8 @@ class Guia:
         dif = atraso - self.entrada
         freada = None if self.freou is None or c["freada"] is None else self.freou - c["freada"]
         if dif >= MINIMO:
-            return f"Curva {k + 1}: perdeu {num(dif)}." + motivo(freada, self.vmin, c["vmin"])
+            return f"Curva {k + 1}: perdeu {num(dif)}." + (self._por_que() or motivo(freada, self.vmin, c["vmin"]))
         if dif <= -MINIMO:
             return f"Curva {k + 1}: ganhou {num(-dif)}." + (
-                f" Freou {round(freada)} metros depois." if freada is not None and freada >= 10 else "")
+                f" Freou {round(freada)} metros depois." if freada is not None and freada >= 10 else " Boa!")
         return None

@@ -1,24 +1,37 @@
 """Recebe a telemetria do Gran Turismo 7 e separa as voltas completas.
 
-Protocolo não oficial. Posições dos campos conferidas com github.com/Bornhall/gt7telemetry.
+Protocolo não oficial. Posições dos campos conferidas com github.com/Bornhall/gt7telemetry e
+github.com/jbhoorasingh/gt7-datalogger.
 """
 import math
 import socket
 import struct
 import threading
 import time
-from collections import namedtuple
+from collections import deque, namedtuple
 
 PORTA_PS5 = 33739
 PORTA_LOCAL = 33740
-TAMANHO = 296
+TAMANHO = 296         # o pacote básico; os outros formatos são ele com mais dados no fim
+# Formatos, do mais completo para o mais simples. Versões antigas do jogo só conhecem os últimos.
+FORMATOS = (b"C", b"~", b"B", b"A")
+MAIOR = 368
+SEGREDOS = {296: 0xDEADBEAF, 316: 0xDEADBEEF, 344: 0x55FABB4F, 368: 0xDEADBEEF}
 MAGICO = 0x47375330
 CHAVE = b"Simulator Interface Packet GT7 ver 0.0"[:32]
 QUADROS = 60  # pacotes por segundo
 
 Pacote = namedtuple("Pacote", "id x y z rpm combustivel vel volta ultima na_pista pausado carregando "
-                              "marcha acel freio carro total agua oleo pneus invalida nome_pista nome_carro",
-                    defaults=(False, None, None))
+                              "marcha acel freio carro total agua oleo pneus invalida nome_pista nome_carro mais",
+                    defaults=(False, None, None, None))
+# O que nem todo jogo ou formato informa. Rodas na ordem: dianteiras e traseiras, esquerda antes da direita.
+Mais = namedtuple("Mais", "y vx vz turbo oleo_bar tanque altura deslize suspensao embreagem marchas sugerida vmax "
+                          "luz auxilios posicao carros hora volante abs tc torque fora categoria pneus freios",
+                  defaults=(None,) * 26)
+TCS, ASM, LUZ, FREIO_MAO = 1, 2, 4, 8   # bits de `auxilios`. LUZ: a luz de troca de marcha está piscando
+# Medidas guardadas em cada ponto da volta, quando existem (ver Separador._medidas).
+MEDIDAS = ("gl", "gx", "volante", "abs", "tc", "desl_d", "desl_t", "susp_d", "susp_t", "turbo", "pneu_d", "pneu_t",
+           "fora", "aux", "sug", "alt")
 
 
 # ---------- Salsa20 ----------
@@ -58,15 +71,14 @@ def salsa20(dados, chave, nonce, blocos=None):
 
 def nonce_do_pacote(dados):
     iv1 = int.from_bytes(dados[0x40:0x44], "little")
-    return struct.pack("<2I", iv1 ^ 0xDEADBEAF, iv1)
+    return struct.pack("<2I", iv1 ^ SEGREDOS.get(len(dados), 0xDEADBEEF), iv1)
 
 
 def decifrar(dados):
     """Devolve o pacote decifrado, ou None se não for telemetria do GT7."""
     if len(dados) < TAMANHO:
         return None
-    # Nada do que usamos está no bloco 3: pular economiza processador.
-    claro = salsa20(dados[:TAMANHO], CHAVE, nonce_do_pacote(dados), (0, 1, 2, 4))
+    claro = salsa20(dados[:MAIOR], CHAVE, nonce_do_pacote(dados))
     return claro if int.from_bytes(claro[:4], "little") == MAGICO else None
 
 
@@ -83,7 +95,37 @@ def ler(d):
     carro, = struct.unpack_from("<i", d, 0x124)
     return Pacote(ident, x, y, z, rpm, combustivel, vel, volta, ultima,
                   bool(sinais & 1), bool(sinais & 2), bool(sinais & 4),
-                  d[0x90] & 15, d[0x91] / 2.55, d[0x92] / 2.55, carro, total, agua, oleo, pneus)
+                  d[0x90] & 15, d[0x91] / 2.55, d[0x92] / 2.55, carro, total, agua, oleo, pneus, mais=_ler_mais(d, y, vel))
+
+
+def _ler_mais(d, y, vel):
+    vx, _, vz = struct.unpack_from("<3f", d, 0x10)
+    altura, = struct.unpack_from("<f", d, 0x38)
+    tanque, = struct.unpack_from("<f", d, 0x48)
+    turbo, oleo_bar = struct.unpack_from("<2f", d, 0x50)
+    hora, posicao, carros, luz, _, vmax, sinais = struct.unpack_from("<i2h2HhH", d, 0x80)
+    rodas = struct.unpack_from("<12f", d, 0xA4)     # rotação, raio e suspensão
+    embreagem, = struct.unpack_from("<f", d, 0xF4)
+    auxilios = (TCS * bool(sinais & 0x800) | ASM * bool(sinais & 0x400) | LUZ * bool(sinais & 0x20)
+                | FREIO_MAO * bool(sinais & 0x40))
+    deslize = tuple(abs(rodas[i]) * rodas[i + 4] / vel - 1 for i in range(4)) if vel > 5 else (0.0,) * 4
+    sugerida = d[0x90] >> 4
+    saida = {"y": y, "vx": vx, "vz": vz, "turbo": turbo - 1, "oleo_bar": oleo_bar, "tanque": tanque, "altura": altura,
+             "deslize": deslize, "suspensao": rodas[8:], "embreagem": embreagem,
+             "marchas": tuple(m for m in struct.unpack_from("<8f", d, 0x104) if m > 0),
+             "sugerida": sugerida if 0 < sugerida < 15 else 0, "vmax": vmax, "luz": luz, "auxilios": auxilios,
+             "posicao": posicao, "carros": carros, "hora": hora, "pneus": struct.unpack_from("<4f", d, 0x60)}
+    if len(d) >= 316:
+        volante, = struct.unpack_from("<f", d, 0x128)
+        saida["volante"] = -math.degrees(volante)   # o jogo manda positivo para a esquerda
+    if len(d) >= 344:
+        # Pedal que o piloto deu menos o que o carro usou: o que o ABS e o controle de tração tiraram.
+        saida.update(tc=max(0, d[0x91] - d[0x13C]) / 2.55, abs=max(0, d[0x92] - d[0x13D]) / 2.55,
+                     torque=struct.unpack_from("<f", d, 0x154)[0])
+    if len(d) >= 368:
+        saida.update(fora=sum(c in b"DGS" for c in d[0x158:0x15C]),
+                     categoria=d[0x16C:0x170].split(b"\0")[0].decode("ascii", "ignore"))
+    return Mais(**saida)
 
 
 # ---------- separação das voltas ----------
@@ -102,9 +144,13 @@ class Separador:
         self.tempo = 0.0
         self.valida = True
         self.pendente = None
+        self.rumo = deque(maxlen=7)
+        self.forca = None        # (lateral, longitudinal) em G, para a página
 
     def descartar(self):
         self.anterior = self.amostras = self.pendente = None
+        self.rumo.clear()
+        self.forca = None
 
     def receber(self, p):
         ant = self.anterior
@@ -120,6 +166,8 @@ class Separador:
             return
         self._fechar_pendente(p)
         self.anterior = p
+        if p.mais:
+            self.forca = self._forcas(p)
         if ant is None or p.volta < ant.volta:
             self.amostras = None
             self._comecar_no_grid(p)
@@ -155,7 +203,36 @@ class Separador:
             self._guardar(p, 0.0)
 
     def _guardar(self, p, t):
-        self.amostras.append((t, p.x, p.z, p.vel * 3.6, p.acel, p.freio, p.marcha, p.rpm, p.combustivel))
+        self.amostras.append((t, p.x, p.z, p.vel * 3.6, p.acel, p.freio, p.marcha, p.rpm, p.combustivel, self._medidas(p)))
+
+    def _forcas(self, p):
+        """Forças em G pela mudança da velocidade num décimo de segundo. Lateral: + para a direita (a força centrípeta
+        da curva). Longitudinal: + acelerando, − freando."""
+        vx, vz = p.mais.vx, p.mais.vz
+        self.rumo.append((p.id, vx, vz))
+        antes, ax, az = self.rumo[0]
+        dt, v, va = (p.id - antes) / QUADROS, math.hypot(vx, vz), math.hypot(ax, az)
+        if p.pausado or not 0.04 < dt < 0.3 or min(v, va) < 3:
+            return 0.0, 0.0
+        giro = math.atan2(ax * vz - az * vx, ax * vx + az * vz)
+        lateral, longe = v * giro / dt / 9.81, (v - va) / dt / 9.81
+        # Batida ou carro reposto na pista, não pneu.
+        return (lateral, longe) if abs(lateral) < 8 and abs(longe) < 8 else (0.0, 0.0)
+
+    def _medidas(self, p):
+        """Na ordem de MEDIDAS; None no que este jogo não informa."""
+        m = p.mais
+        if not m:
+            return None
+
+        def eixo(rodas, conta, escala=1):
+            return (None, None) if rodas is None else (conta(rodas[:2]) * escala, conta(rodas[2:]) * escala)
+
+        def media(r):
+            return sum(r) / 2
+
+        return (*self.forca, m.volante, m.abs, m.tc, *eixo(m.deslize, lambda r: max(r, key=abs), 100),
+                *eixo(m.suspensao, media, 1000), m.turbo, *eixo(m.pneus, media), m.fora, m.auxilios, m.sugerida, m.y)
 
     def _fechar_pendente(self, p):
         v = self.pendente
@@ -191,6 +268,7 @@ class Separador:
 
 class Receptor(threading.Thread):
     """Pede a telemetria ao PS5 uma vez por segundo e entrega os pacotes ao separador."""
+    TENTATIVAS = 3
 
     def __init__(self, separador, porta_ps5=PORTA_PS5, porta_local=PORTA_LOCAL):
         super().__init__(daemon=True)
@@ -200,6 +278,7 @@ class Receptor(threading.Thread):
         self.erro = None
         self.atual = None
         self.recebido_em = 0.0
+        self.formato = 0         # qual de FORMATOS está sendo pedido
         self.parar = threading.Event()
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
         self.sock.settimeout(0.5)
@@ -214,16 +293,20 @@ class Receptor(threading.Thread):
 
     def run(self):
         proximo = 0.0
-        ip = None
+        ip, pedidos = None, 0    # pedidos sem resposta neste formato
         while not self.parar.is_set():
             if ip != self.ip:
                 ip, proximo = self.ip, 0.0
+                self.formato = pedidos = 0
                 self.separador.descartar()
             agora = time.monotonic()
             if ip and agora >= proximo:
                 proximo = agora + 1
+                if pedidos >= self.TENTATIVAS:   # não respondeu: pode ser uma versão antiga do jogo
+                    self.formato, pedidos = (self.formato + 1) % len(FORMATOS), 0
+                pedidos += 1
                 try:
-                    self.sock.sendto(b"A", (ip, self.porta_ps5))
+                    self.sock.sendto(FORMATOS[self.formato], (ip, self.porta_ps5))
                     self.erro = None
                 except OSError as e:
                     self.erro = f"Não consegui falar com {ip}: {e.strerror or e}"
@@ -235,6 +318,7 @@ class Receptor(threading.Thread):
                 continue
             claro = decifrar(dados)
             if claro:
+                pedidos = -60    # este formato funciona: não troca numa pausa curta
                 self.atual = ler(claro)
                 self.recebido_em = time.monotonic()
                 self.separador.receber(self.atual)

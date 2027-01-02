@@ -11,7 +11,8 @@ from unittest import mock
 import engenheiro
 import olho
 from banco import Banco
-from engenheiro import Engenheiro, Voz
+from engenheiro import Engenheiro
+from voz import Voz
 from simulador import Piloto
 from telemetria import Pacote, Separador, ler
 
@@ -125,7 +126,7 @@ class Falas(unittest.TestCase):
             "Volta 1: 1 minuto e 16,617.",
             "Volta 2: 1 minuto e 17,000. 0,383 acima da melhor. Você perdeu mais na curva 2, 0,31. "
             "Freou 25 metros antes.",
-            "Volta 3: 1 minuto e 16,000. Melhor volta, 0,617 mais rápido."])
+            "Volta 3: 1 minuto e 16,000. Boa! Sua melhor volta, 0,617 mais rápido."])
 
     def esperar(self, c, n=1):
         fim = time.time() + 3
@@ -167,7 +168,7 @@ class Falas(unittest.TestCase):
             saida = os.path.join(d, "s")
             v = Voz(comando=["sh", "-c", f'echo "$1" >> {saida}; sleep 0.1', "x"])
             v.dizer("comum 1"), v.dizer("comum 2"), v.dizer("urgente", True)
-            v.fila.put((1, 0, time.monotonic() - 60, "velha"))
+            v.fila.put((2, 0, 0, time.monotonic() - 60, "velha"))
             v.start()
             time.sleep(0.8)
             with open(saida) as f:
@@ -185,7 +186,7 @@ class NaPista(unittest.TestCase):
         self.assertEqual(c.textos(), [
             "Você está em oitavo.", "Você ganhou uma posição. Agora em sétimo.",
             "Você perdeu 2 posições. Agora em nono.", "Você ganhou 7 posições. Agora em segundo.",
-            "Você assumiu a liderança!"])
+            "Você assumiu a liderança! Que corrida!"])
 
     def test_lider_e_volta_anterior_no_resumo(self):
         c = Corrida()

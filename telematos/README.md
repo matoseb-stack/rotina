@@ -23,6 +23,7 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 |---|---|---|---|
 | De onde vêm os dados | telemetria | telemetria | você anota os tempos |
 | Gráficos, traçado e curva a curva | sim | sim | não |
+| Avisos de onde frear | sim | sim | não |
 | Tempos de volta salvos | sozinho | sozinho | anotados na página |
 | Recomendações das suas voltas | curva a curva | curva a curva | só pela regularidade dos tempos |
 | Voltas de outros pilotos | por arquivo | o rival do Contra o Relógio, ou por arquivo | você anota o tempo |
@@ -36,6 +37,8 @@ Não encontramos telemetria do ACC e do Assetto Corsa no PS5: as que existem sã
 ```bash
 git clone https://github.com/matoseb-stack/rotina.git && cd rotina/telematos && ./instalar.sh
 ```
+
+O instalador baixa também a voz do engenheiro, uns 95 MB. Para ficar sem ela, use `./instalar.sh --sem-voz`.
 
 Para atualizar, rode `git pull` na pasta e o `./instalar.sh` de novo. As voltas salvas ficam, inclusive as de quando o programa se chamava Voltas GT7.
 
@@ -99,6 +102,9 @@ Ficam em **Recomendações**, para a pista e o carro da volta aberta em Análise
 
 - **Das suas voltas:** compara até 8 voltas recentes com a melhor e mostra onde você perde mais tempo e o que fazer.
   É calculado no seu computador, de graça.
+- **Do que o carro sentiu:** roda travada, patinação, rodas fora da pista, troca tardia, pneus e forças em G, em mais da
+  metade das últimas três voltas. Se a peça estiver anotada no conjunto em uso, sugere também o ajuste.
+- **Onde frear:** uma tabela com o melhor ponto de cada curva (veja abaixo).
 - **Da internet:** os links do YouTube e do Google são grátis. O botão **Buscar com a IA** pesquisa guias da pista e
   ajustes do carro, resume e mostra as fontes. O resultado fica salvo.
 
@@ -109,7 +115,7 @@ read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.l
 ```
 
 Ela só acontece quando você clica. É paga: até 4 pesquisas (US$ 0,01 cada) mais o texto lido e escrito. Vão para a
-Anthropic o jogo, a pista, o carro, seu melhor tempo e as médias por curva. Confira as dicas nas fontes: a IA pode errar.
+Anthropic o jogo, a pista, o carro, seu melhor tempo as médias por curva, os pontos de frenagem, o conjunto de modificações e as recomendações já dadas. Confira as dicas nas fontes: a IA pode errar.
 
 ### Termos técnicos
 
@@ -117,6 +123,15 @@ Anthropic o jogo, a pista, o carro, seu melhor tempo e as médias por curva. Con
   ápice, ele diz quantos metros estender.
 - **Ponta-taco:** marque "Dirijo este carro com embreagem" (só no GT7). Ele conta as reduções feitas freando sem um toque
   no acelerador e avisa no fim da volta. O jogo não informa o tipo de câmbio, por isso você marca.
+
+## O que a telemetria informa
+
+Além do que já aparece nos gráficos, no GT7: forças em G, deslize de cada roda, suspensão, temperatura dos pneus, volante,
+quanto o ABS e o controle de tração agiram, turbo, pressão do óleo, tanque, rotação de troca, marcha sugerida, relações
+do câmbio, altura, rodas fora do asfalto e categoria. Tudo em **Ao vivo**; em **Análise**, os botões de **Mais medidas**
+ligam os gráficos. O F1 envia uma parte. As voltas antigas não têm esses dados.
+
+O GT7 **não** informa o nome da pista nem as peças instaladas: esses dois continuam sendo anotados por você.
 
 ## Voltas de outros pilotos
 
@@ -144,11 +159,23 @@ o código. Use só numa rede de confiança, porque a conexão não é criptograf
 Ele avisa sobre combustível, última volta e temperaturas. A partir da segunda volta, acompanha curva a curva contra a
 sua melhor volta: antes da freada diz o que mudar ("Curva 6: freie uns 25 metros mais cedo") e depois da curva diz quanto
 você ganhou ou perdeu. No fim da volta, compara com a melhor e com a anterior.
-As mensagens também aparecem na página. Para ouvir em voz alta:
+As mensagens também aparecem na página.
 
-```bash
-sudo apt-get install -y espeak-ng
-```
+### Onde frear
+
+Alguns segundos antes da curva ele diz o ponto ("Curva 6: freie 120 metros antes do ápice, terceira marcha") e, meio
+segundo antes dele, "Freia!". Se você já estiver no freio, ele não fala.
+
+O melhor ponto é o da passagem mais rápida por aquela curva, entre a sua melhor volta, as quatro mais recentes e a do
+rival mais rápido, sempre com o mesmo carro, no mesmo jogo. Precisa de uma volta salva na pista com aquele carro.
+No ACC e no Assetto Corsa não há telemetria no PS5, então não dá para saber onde o carro está: lá os pontos só vêm da
+busca da IA na internet, quando as páginas trazem.
+
+### A voz
+
+É a [Piper](https://github.com/rhasspy/piper), uma voz neural que roda no seu computador, sem internet e de graça. Em
+**Ajustes** dá para ouvir e trocar. A feminina, Dii, só pode ser usada para fins não comerciais. Só há programa para
+computadores de 64 bits. Se ela falhar, entra a voz do sistema, se houver (`espeak-ng`).
 
 - **Corrida por tempo:** o jogo não informa a duração. Escreva os minutos em Ajustes. Em corrida por voltas, deixe 0.
 - **Limites de temperatura:** são estimativas, no topo de `engenheiro.py`. Ajuste e rode o `./instalar.sh` de novo.
@@ -208,5 +235,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas
 ```

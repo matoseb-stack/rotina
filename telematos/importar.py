@@ -4,6 +4,9 @@ import io
 import json
 import math
 
+from analise import INTEIRAS
+from telemetria import MEDIDAS
+
 MAXIMO = 30_000_000   # bytes
 
 
@@ -23,7 +26,13 @@ def _do_csv(texto):
     campos = ("tempo_s", "x_m", "z_m", "velocidade_kmh", "acelerador_pct", "freio_pct", "marcha", "rpm")
     if not r.fieldnames or not set(campos) <= set(r.fieldnames):
         raise ValueError("este CSV não é de uma volta exportada pelo TeleMatos")
-    am = _numeros([x[c] for c in campos] for x in r)
+    mais = [c for c in MEDIDAS if c in r.fieldnames]
+    am = _numeros([x[c] for c in (*campos, *mais)] for x in r)
+    if mais:
+        def medidas(a):
+            d = dict(zip(mais, a[8:]))
+            return tuple(None if c not in d else int(d[c]) if c in INTEIRAS else d[c] for c in MEDIDAS)
+        am = [a[:8] + (medidas(a),) for a in am]
     return am, am[-1][0] if am else 0, None, None
 
 
@@ -69,5 +78,5 @@ def ler(conteudo):
     escala = 100 if max(max(a[4], a[5]) for a in am) <= 1 else 1
     ajuste, t0 = tempo / dura, am[0][0]
     return ([((a[0] - t0) * ajuste, a[1], a[2], a[3], min(100, a[4] * escala), min(100, a[5] * escala), int(a[6]), a[7],
-              0.0) for a in am], round(tempo * 1000), str(carro).strip()[:80] if carro else None,
+              0.0, a[8] if len(a) > 8 else None) for a in am], round(tempo * 1000), str(carro).strip()[:80] if carro else None,
             ident if isinstance(ident, int) and 0 < ident < 1_000_000 else None)

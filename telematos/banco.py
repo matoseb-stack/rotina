@@ -10,6 +10,7 @@ import zlib
 
 import analise
 import catalogo
+from telemetria import MEDIDAS
 
 ESQUEMA = """
 CREATE TABLE IF NOT EXISTS ajuste (nome TEXT PRIMARY KEY, valor TEXT);
@@ -35,6 +36,7 @@ CREATE INDEX IF NOT EXISTS volta_grupo ON volta (pista, carro, tempo_ms);
 CARRO_F1 = 1_000_000  # números a partir daqui são dos jogos de F1 (ver f1.py)
 CAMPOS = ("t", "x", "z", "vel", "acel", "freio", "marcha", "rpm")
 CASAS = (4, 2, 2, 1, 0, 0, None, 0)
+CASAS_MEDIDAS = (2, 2, 0, 0, 0, 0, 0, 0, 0, 2, 0, 0, None, None, None, 1)
 
 
 def _compactar(obj):
@@ -225,6 +227,11 @@ class Banco:
             am.append(todas[-1])
         dados = {c: [a[i] if CASAS[i] is None else round(a[i], CASAS[i]) for a in am]
                  for i, c in enumerate(CAMPOS)}
+        mais = [a[9] for a in am if len(a) > 9 and a[9]]
+        if len(mais) == len(am):
+            for c, casas, valores in zip(MEDIDAS, CASAS_MEDIDAS, zip(*mais)):
+                if None not in valores:      # cada jogo informa uma parte
+                    dados[c] = [v if casas is None else round(v, casas) if casas else round(v) for v in valores]
         with self.trava, self.con:
             pista, dados["s"] = self._achar_pista(am, volta["largada"])
             self.con.execute("INSERT OR IGNORE INTO carro (id,nome) VALUES (?,?)",
@@ -266,7 +273,7 @@ class Banco:
     def para_treino(self, pista, carro, quantas):
         """(melhor volta, outras recentes, traçado). Sem voltas, (None, [], None)."""
         def abrir(r):
-            return {"numero": r["numero"], "tempo_ms": r["tempo_ms"], "dados": _abrir(r["dados"])}
+            return {"id": r["id"], "numero": r["numero"], "tempo_ms": r["tempo_ms"], "dados": _abrir(r["dados"])}
         with self.trava:
             # Largada parada e volta inválida distorcem a comparação.
             filtro = "FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1 AND piloto IS NULL"
@@ -403,13 +410,34 @@ class Banco:
         """Melhor volta da pista e do carro desta volta, pronta para o acompanhamento ao vivo."""
         with self.trava:
             # Largada parada distorce o começo: só serve se não houver outra.
-            r = self._um("SELECT o.carro, o.largada, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
+            r = self._um("SELECT o.id, o.pista, o.numero, o.carro, o.largada, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
                          "AND o.carro=v.carro AND o.piloto IS NULL JOIN pista p ON p.id=v.pista WHERE v.id=? "
                          "ORDER BY o.valida DESC, o.largada, o.tempo_ms LIMIT 1", ident)
             if not r:
                 raise LookupError("volta não encontrada")
-        return {**analise.guia(_abrir(r["dados"]), _abrir(r["tracado"])), "carro": r["carro"],
-                "largada": bool(r["largada"])}
+            voltas = [{"de": f"volta {r['numero']}", "minha": True, "dados": _abrir(r["dados"])}]
+            if not r["largada"]:
+                voltas += self.para_frear(r["pista"], r["carro"], r["id"], 4)
+        g = analise.guia(voltas[0]["dados"], _abrir(r["tracado"]))
+        return {**g, "carro": r["carro"], "largada": bool(r["largada"]),
+                "frenagens": analise.frenagens(voltas, g["curvas"])}
+
+    def para_frear(self, pista, carro, menos, quantas):
+        """Outras voltas em que procurar o melhor ponto de freada: as suas recentes e a do rival com o mesmo carro."""
+        with self.trava:
+            minhas = self.con.execute(
+                "SELECT numero,dados FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1 AND piloto IS NULL "
+                "AND id<>? ORDER BY id DESC LIMIT ?", (pista, carro, menos, quantas)).fetchall()
+            rival = self._um("SELECT piloto,dados FROM volta WHERE pista=? AND carro=? AND piloto IS NOT NULL "
+                             "ORDER BY tempo_ms LIMIT 1", pista, carro)
+        return [{"de": f"volta {v['numero']}", "minha": True, "dados": _abrir(v["dados"])} for v in minhas] + (
+            [{"de": rival["piloto"], "minha": False, "dados": _abrir(rival["dados"])}] if rival else [])
+
+    def medidas(self, ident, curvas):
+        """O que as medidas do carro mostraram nesta volta, por curva."""
+        with self.trava:
+            r = self._um("SELECT dados FROM volta WHERE id=?", ident)
+        return analise.ocorrencias(_abrir(r["dados"]), curvas) if r else []
 
     def comparar(self, a, b):
         with self.trava:
@@ -433,7 +461,9 @@ class Banco:
         d = _abrir(r["dados"])
         saida = io.StringIO()
         w = csv.writer(saida)
+        mais = [c for c in MEDIDAS if c in d]
         w.writerow(["tempo_s", "distancia_m", "velocidade_kmh", "acelerador_pct", "freio_pct", "marcha", "rpm",
-                    "x_m", "z_m"])
-        w.writerows(zip(d["t"], d["s"], d["vel"], d["acel"], d["freio"], d["marcha"], d["rpm"], d["x"], d["z"]))
+                    "x_m", "z_m"] + mais)
+        w.writerows(zip(d["t"], d["s"], d["vel"], d["acel"], d["freio"], d["marcha"], d["rpm"], d["x"], d["z"],
+                        *(d[c] for c in mais)))
         return saida.getvalue()
