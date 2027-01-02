@@ -56,9 +56,6 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
 
-As faixas de letras que correm pelas bordas aparecem ao abrir, ao trocar de jogo e a cada volta nova. Para desligá-las,
-ative "reduzir movimento" no sistema.
-
 ## Recomendações
 
 Ficam no alto da página, para a pista e o carro escolhidos:
