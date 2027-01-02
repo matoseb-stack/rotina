@@ -105,6 +105,8 @@ podem diferir um pouco dos do jogo. O que faltar vai em "Outras peças e ajustes
 
 Ficam em **Recomendações**, para a pista e o carro da volta aberta em Análise. No ACC e no Assetto Corsa, em **Voltas**:
 
+- **Desenho da pista:** feito com o traçado gravado, com o número de cada curva citada nas dicas, as freadas em vermelho e,
+  em azul, as curvas onde você mais perde tempo. Abaixo dele, o número das voltas analisadas. Só no GT7 e no F1.
 - **Das suas voltas:** compara até 8 voltas recentes com a melhor e mostra onde você perde mais tempo e o que fazer.
   É calculado no seu computador, de graça.
 - **Do que o carro sentiu:** roda travada, patinação, rodas fora da pista, troca tardia, pneus e forças em G, em mais da

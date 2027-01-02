@@ -241,6 +241,19 @@ def das_voltas(melhor, outras, pista):
     return {"itens": itens, "curvas": curvas}
 
 
+def foto_da_pista(pontos, curvas, frenagens, perdas):
+    """O desenho da pista, com as curvas na numeração das recomendações. Distâncias em metros desde a linha de chegada."""
+    if not pontos:
+        return None
+    frear = {f["curva"]: f for f in frenagens}
+    perde = {p["curva"]: p["perde_s"] for p in perdas}
+    piores = sorted((n for n in perde if perde[n] >= MINIMO), key=lambda n: -perde[n])[:3]
+    return {"pontos": [[round(x, 1), round(z, 1)] for x, z in pontos], "passo": analise.PASSO, "curvas": [
+        {"curva": n, "apice": round(c["apice"], 1), "freada": frear[n]["s"] if n in frear else None,
+         "forca": frear[n]["forca"] if n in frear else None, "perde": perde.get(n), "pior": n in piores}
+        for n, c in enumerate(curvas, 1)]}
+
+
 def _enderecos(conteudo):
     """Páginas que a busca devolveu de verdade: {endereço: título}."""
     saida = {}

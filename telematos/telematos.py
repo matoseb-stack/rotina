@@ -325,7 +325,7 @@ class App:
             nomes = str(pista or "").strip()[:80], str(carro or "").strip()[:80]
             lidas = [v for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
             tempos = [v["tempo_ms"] for v in lidas if not v["piloto"]]
-            manual = preparo = ref = None
+            manual = preparo = ref = foto = None
             frenagens = []
             locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
             melhor = min(tempos, default=None)
@@ -342,7 +342,7 @@ class App:
                 locais["itens"] += treino.da_embreagem(outras[0] if outras else m)
             locais["itens"] += treino.dos_preparos(self.banco.por_preparo(pista, carro))
             preparo = self.banco.preparo_em_uso(carro)
-            frenagens, rivais = [], []
+            frenagens, rivais, curvas = [], [], []
             if m:
                 curvas = analise.guia(m["dados"], pontos)["curvas"]
                 frenagens = analise.frenagens(
@@ -355,9 +355,12 @@ class App:
                 curvas = analise.guia(r["dados"], self.banco.traco(pista))["curvas"]
                 frenagens = analise.frenagens([{"de": r["piloto"], "minha": False, "dados": r["dados"]}], curvas)
             ref = m["id"] if m else r["id"] if r else None
+            foto = treino.foto_da_pista(self.banco.traco(pista), curvas, frenagens, locais["curvas"])
+            if foto and m:
+                foto.update(numero=m["numero"], tempo_ms=m["tempo_ms"], outras=[v["numero"] for v in outras])
             if r:
                 rivais = treino.contra(m, r, pontos) if m else treino.dos_rivais(None, [r])
-        mostrar = {"ref": ref, "voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
+        mostrar = {"ref": ref, "foto": foto, "voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
                    "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
         enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
                   "cambio_manual_com_embreagem": manual, "modificacoes_do_carro": preparo, "recomendacoes_ja_dadas": locais["itens"],
