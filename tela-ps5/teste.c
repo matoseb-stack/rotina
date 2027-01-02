@@ -109,13 +109,16 @@ int main(int argc, char **argv)
 	static Tela t;
 	CONFERIR(argc == 2);
 	t.foto = "/tmp/tela-ps5-teste.jpg";
-	unlink(t.foto);
+	CONFERIR(!fclose(fopen(t.foto, "w")) && !chmod(t.foto, 0600)); // pede uma foto
 	chiaki_log_init(&t.log, CHIAKI_LOG_ERROR, chiaki_log_cb_print, NULL);
 	testar_chaves();
 	CONFERIR(!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_AUDIO) && abrir_janela(&t, 1280, 720));
 	testar_video(&t, argv[1]);
 	struct stat st;
 	CONFERIR(!stat(t.foto, &st) && st.st_size > 1000 && (st.st_mode & 0777) == 0600);
+	CONFERIR(!pediram_foto(t.foto)); // já tirou: não tira outra
+	unlink(t.foto);
+	CONFERIR(!pediram_foto(t.foto)); // sem pedido, sem foto
 	testar_audio(&t);
 	chiaki_ffmpeg_decoder_fini(&t.video);
 	fechar(&t);

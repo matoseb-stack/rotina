@@ -3,7 +3,7 @@ import math
 import random
 import struct
 
-from telemetria import CHAVE, MAGICO, QUADROS, TAMANHO, nonce_do_pacote, salsa20
+from telemetria import CHAVE, MAGICO, MAIOR, QUADROS, nonce_do_pacote, salsa20
 
 CARRO = 3462
 
@@ -36,6 +36,7 @@ class Piloto:
         self.id = 1000
         self.ultima = -1
         self.combustivel = 60.0
+        self.antes = None        # (x, z) do pacote anterior
 
     def _velocidades(self):
         """Velocidade em cada ponto: limite da curva, com freada e retomada possíveis."""
@@ -82,24 +83,42 @@ class Piloto:
     def pacote(self, x, z, vel, volta, acel=0, freio=0, sinais=1):
         self.id += 1
         marcha = min(6, 1 + int(vel / 13))
-        d = bytearray(TAMANHO)
-        struct.pack_into("<I3f", d, 0, MAGICO, x, 0, z)
+        d = bytearray(MAIOR)
+        alto = 12 * math.sin(x / 300)
+        struct.pack_into("<I3f", d, 0, MAGICO, x, alto, z)
+        ax, az = self.antes or (x, z)
+        self.antes = x, z
+        dx, dz = x - ax, z - az
+        passo = math.hypot(dx, dz)
+        if 0 < passo < 5:
+            struct.pack_into("<3f", d, 0x10, dx / passo * vel, 0, dz / passo * vel)
         struct.pack_into("<f", d, 0x3C, 2500 + 5500 * ((vel / 13) % 1))
         struct.pack_into("<f", d, 0x44, self.combustivel)
+        struct.pack_into("<f", d, 0x48, 100)
         struct.pack_into("<f", d, 0x4C, vel)
+        struct.pack_into("<2f", d, 0x50, 1 + acel / 125, 5.2)
         struct.pack_into("<6f", d, 0x58, 85, 95, 75, 75, 72, 72)
         struct.pack_into("<i2h", d, 0x70, self.id, volta, self.total)
         struct.pack_into("<i", d, 0x7C, self.ultima)
-        d[0x8E] = sinais
-        d[0x90] = marcha
+        luz = marcha == 6 and vel > 74
+        struct.pack_into("<i2h2HhH", d, 0x80, 43_200_000 + self.id * 16, -1, -1, 7600, 8000, 290, sinais | luz << 5)
+        d[0x90] = marcha | 15 << 4
+        # Pisando fundo no freio a roda da frente gira mais devagar; saindo devagar com tudo, a de trás, mais depressa.
+        frente, tras = (0.86 if freio > 88 else 0.97 if freio else 1), (1.14 if acel > 90 and vel < 24 else 1.02 if acel else 1)
+        struct.pack_into("<12f", d, 0xA4, *(vel * k / 0.33 for k in (frente, frente, tras, tras)), *(0.33,) * 4,
+                         *(0.1 + freio / 8000,) * 2, *(0.1 + acel / 8000,) * 2)
+        struct.pack_into("<8f", d, 0x104, 3.2, 2.2, 1.65, 1.3, 1.05, 0.88, 0, 0)
         d[0x91], d[0x92] = round(acel * 2.55), round(freio * 2.55)
         struct.pack_into("<i", d, 0x124, self.carro)
+        d[0x13C], d[0x13D] = d[0x91], min(d[0x92], 210)
+        d[0x158:0x15C] = b"TTTT"
+        d[0x16C:0x170] = b"GR3\0"
         return bytes(d)
 
 
 def cifrar(claro, iv=0x12345678):
     """Cifra como o PS5: o valor inicial viaja aberto dentro do pacote."""
-    base = bytearray(TAMANHO)
+    base = bytearray(len(claro))
     base[0x40:0x44] = iv.to_bytes(4, "little")
     saida = bytearray(salsa20(claro, CHAVE, nonce_do_pacote(base)))
     saida[0x40:0x44] = iv.to_bytes(4, "little")

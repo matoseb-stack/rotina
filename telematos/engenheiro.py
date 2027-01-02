@@ -6,15 +6,13 @@ sem ela, ele não fala do assunto.
 import json
 import math
 import os
-import queue
-import shutil
-import subprocess
 import sys
 import threading
 import time
 import urllib.request
 from collections import deque
 
+from reinicio import Reinicio
 from guia import Guia, dica, motivo, num
 
 # Limites de temperatura, em graus. Ajuste depois de testar com o jogo.
@@ -28,12 +26,14 @@ MODELO = "claude-opus-5-6"
 URL_IA = "https://api.anthropic.com/v1/messages"
 ESPERA_IA = 12       # segundos; passou disto, vale o texto padrão
 INSTRUCAO = (
-    "Você é o engenheiro de corrida do piloto e fala com ele pelo rádio, em português do Brasil. "
+    "Você é o engenheiro de corrida do piloto e fala com ele pelo rádio, em português do Brasil, com simpatia e calma, "
+    "como um amigo experiente: elogie o que foi bom e diga o que melhorar sem dar bronca. "
     "Com os dados da volta, escreva em 'fala' uma ou duas frases curtas, no máximo 30 palavras, com o que mais importa: "
     "a comparação com as voltas anteriores e, se houver dados, a posição e a distância para o líder. "
     "Em 'dicas', escreva para até 4 curvas em que ele mais perdeu o que fazer na próxima volta, no máximo 8 palavras, "
     "sem o número da curva, como 'freie dez metros mais tarde'. freada_m negativa quer dizer que ele freou antes do "
-    "ponto da melhor volta. Use só os dados recebidos: o que estiver null é desconhecido, não fale dele. "
+    "ponto da melhor volta. Em 'medidas' vem o que os sensores do carro mostraram, como roda travada: use para explicar o "
+    "motivo. Use só os dados recebidos: o que estiver null é desconhecido, não fale dele. "
     "O texto vai para um sintetizador de voz: sem símbolos, listas ou formatação.")
 FORMATO = {"type": "object", "additionalProperties": False, "required": ["fala", "dicas"], "properties": {
     "fala": {"type": "string"},
@@ -61,50 +61,6 @@ def tempo_falado(ms):
     if not minutos:
         return f"{texto} segundos"
     return f"{minutos} minuto{'s' if minutos > 1 else ''} e {texto}"
-
-
-class Voz(threading.Thread):
-    """Fala uma mensagem por vez. As urgentes passam na frente."""
-    VALIDADE = 20  # segundos: mensagem comum velha não serve mais
-
-    def __init__(self, ligada=True, comando=None):
-        super().__init__(daemon=True)
-        self.ligada = ligada
-        self.comando = comando or self.achar()
-        self.fila = queue.PriorityQueue()
-        self.ordem = 0
-        self.trava = threading.Lock()
-        self.historico = deque(maxlen=30)
-
-    @staticmethod
-    def achar():
-        if shutil.which("espeak-ng"):
-            return ["espeak-ng", "-v", "pt-br", "-s", "165", "--"]
-        if shutil.which("spd-say"):
-            return ["spd-say", "-w", "-l", "pt-BR", "--"]
-        return None
-
-    def dizer(self, texto, urgente=False, validade=VALIDADE):
-        with self.trava:
-            self.ordem += 1
-            self.historico.append({"n": self.ordem, "hora": int(time.time()), "texto": texto, "urgente": urgente})
-            if self.ligada and self.comando:
-                self.fila.put((0 if urgente else 1, self.ordem, time.monotonic() + validade, texto))
-
-    def mensagens(self):
-        with self.trava:
-            return list(self.historico)[-12:]
-
-    def run(self):
-        while True:
-            prioridade, _, ate, texto = self.fila.get()
-            if not self.ligada or (prioridade and time.monotonic() > ate):
-                continue
-            try:
-                subprocess.run(self.comando + [texto], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
-                               stderr=subprocess.DEVNULL, timeout=30)
-            except (OSError, subprocess.TimeoutExpired) as e:
-                print(f"A voz falhou: {e}", file=sys.stderr)
 
 
 def pedir(chave, instrucao, conteudo, formato, modelo=MODELO):
@@ -135,8 +91,10 @@ def perguntar_ia(dados, chave):
 
 
 class Engenheiro:
-    def __init__(self, dizer, ia=None, duracao_min=0):
+    def __init__(self, dizer, ia=None, duracao_min=0, mandar_frear=None):
         self.dizer = dizer
+        self.mandar_frear = mandar_frear or (lambda leve: None)  # diz "Freia!" ou "Freia leve!" na hora
+        self.frear = "tudo"             # ver Guia.frear
         self.ia = ia                    # função que recebe os dados da volta e devolve o texto
         self.duracao_min = duracao_min  # corrida por tempo: o jogo não informa, o piloto digita
         self.ia_falhou = False
@@ -145,6 +103,8 @@ class Engenheiro:
         self.reabastece = True          # no F1 não há reabastecimento
         self.ao_vivo = True             # comentar curva a curva
         self.ant = None
+        self.reinicio = Reinicio()
+        self.solta = False              # a volta recomeçou fora da linha: o contador do jogo pode não andar mais
         self._nova_corrida()
 
     def _nova_corrida(self):
@@ -166,12 +126,19 @@ class Engenheiro:
 
     def receber(self, p):
         ant, self.ant = self.ant, p
+        vez = self.reinicio.receber(p)
         if p.pausado or p.carregando or not p.na_pista:
             return
         if ant is None or p.volta < ant.volta or p.carro != ant.carro or (p.volta == 1 and ant.volta < 1):
             self._nova_corrida()
             if p.volta >= 1 and ant is not None and ant.volta < 1:
                 self.inicio_volta = (0.0, p.combustivel)
+            if vez:
+                self._recomecou(p, vez)
+        elif vez is not None:
+            if vez:
+                self._nova_corrida()
+            self._recomecou(p, vez)
         elif p.id > ant.id:
             if not ant.pausado:
                 self.tempo += min(1.0, (p.id - ant.id) / 60)
@@ -180,9 +147,25 @@ class Engenheiro:
             elif self.reabasteceu and p.vel > 15:
                 self._reabastecido(p)
             if p.volta == ant.volta + 1:
+                self.solta = False
+                self._cruzou_a_linha(p)
+            elif self.solta and self.guia and p.carro == self.guia.carro and self.guia.cruzou(p):
                 self._cruzou_a_linha(p)
         self._temperaturas(p)
         self._curvas(p)
+
+    def _recomecou(self, p, vez):
+        """O carro reapareceu em outro ponto da pista. Retoma as dicas dali, sem comparar com o que ficou para trás."""
+        self.solta, self.t_volta, self.id_guia, self.inicio_volta = True, None, None, None
+        g = self.guia
+        if g and p.carro == g.carro:
+            t = g.relocar(p)
+            if t is not None:
+                self.t_volta = self.tempo - t
+        if vez == 1:
+            self.dizer("Volta reiniciada. Recomeçando daqui.", False, 5)
+        elif vez:
+            self.dizer(f"De novo do mesmo ponto: tentativa {vez + 1}.", False, 5)
 
     def _curvas(self, p):
         g = self.guia
@@ -190,9 +173,13 @@ class Engenheiro:
                 self.id_guia is not None and 0 <= p.id - self.id_guia < 3):
             return
         self.id_guia = p.id
+        g.frear = self.frear
         fala = g.passo(self.tempo - self.t_volta, p)
         if fala:
             self.dizer(fala, False, 3)  # atrasada, já seria sobre outra curva
+        forca = g.hora_de_frear(p)
+        if forca:
+            self.mandar_frear(forca == "leve")
 
     def _media(self):
         return sum(self.consumos) / len(self.consumos) if self.consumos else 0.0
@@ -288,7 +275,7 @@ class Engenheiro:
         if antes is None:
             self.dizer(f"Você está em {ordinal(nova)}.", False, 8)
         else:
-            agora = "Você assumiu a liderança!" if nova == 1 else f"Agora em {ordinal(nova)}."
+            agora = "Você assumiu a liderança! Que corrida!" if nova == 1 else f"Agora em {ordinal(nova)}."
             nomes = d.get("passei" if nova < antes else "passaram") or []
             if 0 < len(nomes) <= 2 and all(nomes):
                 quem = " e ".join(nomes)
@@ -334,9 +321,10 @@ class Engenheiro:
 
     # ---------- a cada volta salva ----------
 
-    def volta(self, numero, tempo_ms, melhor_ms=None, curvas=(), anterior_ms=None, ref=None):
+    def volta(self, numero, tempo_ms, melhor_ms=None, curvas=(), anterior_ms=None, ref=None, medidas=()):
         """`melhor_ms`: melhor volta anterior. `curvas`: comparação com ela. `anterior_ms`: a volta logo antes.
-        `ref`: referência para acompanhar a próxima volta ao vivo."""
+        `ref`: referência para acompanhar a próxima volta ao vivo.
+        `medidas`: frases curtas sobre o que os sensores mostraram, da mais para a menos importante."""
         self.numero += 1
         if ref:
             self.guia = Guia(ref, [(c["apice"], t) for c in curvas if (t := dica(c))])
@@ -347,16 +335,19 @@ class Engenheiro:
         texto = f"Volta {numero}: {tempo_falado(tempo_ms)}."
         if dif is not None:
             if dif < 0:
-                texto += f" Melhor volta, {num(-dif, 3)} mais rápido."
+                texto += f" Boa! Sua melhor volta, {num(-dif, 3)} mais rápido."
             elif dif > 0:
                 texto += f" {num(dif, 3)} acima da melhor."
             else:
                 texto += " Igual à melhor."
-        if dif_ant and anterior_ms != melhor_ms:
+        if dif_ant and anterior_ms != melhor_ms and not (dif and dif < 0):
             texto += f" {num(abs(dif_ant), 3)} {'pior' if dif_ant > 0 else 'melhor'} que a anterior."
         if pior:
             n, c = pior
-            texto += f" Você perdeu mais na curva {n}, {num(c['dif'], 2)}." + motivo(c["freada"], c["vmin_a"], c["vmin_b"])
+            causa = motivo(c["freada"], c["vmin_a"], c["vmin_b"])
+            texto += f" Você perdeu mais na curva {n}, {num(c['dif'], 2)}." + causa
+        if medidas and not (pior and causa):     # um conselho por vez: o rádio precisa ser curto
+            texto += " " + medidas[0]
         lider, mudou = self._lider(tempo_ms)
         texto += lider
         if not self.ia:
@@ -369,6 +360,7 @@ class Engenheiro:
                  "ultima_volta_do_lider_s": (self.tela.get("lider_volta_ms") or 0) / 1000 or None,
                  "distancia_do_lider_s": self.lider_na_linha, "mudanca_da_distancia_do_lider_s": mudou,
                  "combustivel_da_para_voltas": None if da is None else round(da, 1), "voltas_restantes": faltam,
+                 "medidas": list(medidas),
                  "curvas": [{"curva": n, "diferenca_s": c["dif"], "minima_kmh": c["vmin_a"],
                              "minima_na_melhor_kmh": c["vmin_b"], "freada_m": c["freada"]}
                             for n, c in enumerate(curvas, 1)]}

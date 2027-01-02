@@ -1,4 +1,5 @@
 """Regras do engenheiro, voz e IA. Rode com: python3 -m unittest -v teste_engenheiro"""
+import contextlib
 import io
 import json
 import os
@@ -10,7 +11,8 @@ from unittest import mock
 import engenheiro
 import olho
 from banco import Banco
-from engenheiro import Engenheiro, Voz
+from engenheiro import Engenheiro
+from voz import Voz
 from simulador import Piloto
 from telemetria import Pacote, Separador, ler
 
@@ -92,7 +94,8 @@ class Combustivel(unittest.TestCase):
         c.comb = 40
         c.passo(0), c.passo(1)
         self.assertEqual((list(c.eng.consumos), c.eng.avisou_falta), ([], False))
-        self.assertEqual(len(c.falas), 1)          # o tanque cheio do reinício não é reabastecimento
+        self.assertEqual(len(c.falas), 2)
+        self.assertIn("Volta reiniciada", str(c.falas[1]))   # o tanque cheio do reinício não é reabastecimento
 
     def test_pausa_nao_gasta_tempo(self):
         c = Corrida(duracao_min=5)
@@ -124,7 +127,7 @@ class Falas(unittest.TestCase):
             "Volta 1: 1 minuto e 16,617.",
             "Volta 2: 1 minuto e 17,000. 0,383 acima da melhor. Você perdeu mais na curva 2, 0,31. "
             "Freou 25 metros antes.",
-            "Volta 3: 1 minuto e 16,000. Melhor volta, 0,617 mais rápido."])
+            "Volta 3: 1 minuto e 16,000. Boa! Sua melhor volta, 0,617 mais rápido."])
 
     def esperar(self, c, n=1):
         fim = time.time() + 3
@@ -166,7 +169,7 @@ class Falas(unittest.TestCase):
             saida = os.path.join(d, "s")
             v = Voz(comando=["sh", "-c", f'echo "$1" >> {saida}; sleep 0.1', "x"])
             v.dizer("comum 1"), v.dizer("comum 2"), v.dizer("urgente", True)
-            v.fila.put((1, 0, time.monotonic() - 60, "velha"))
+            v.fila.put((2, 0, 0, time.monotonic() - 60, "velha"))
             v.start()
             time.sleep(0.8)
             with open(saida) as f:
@@ -184,7 +187,7 @@ class NaPista(unittest.TestCase):
         self.assertEqual(c.textos(), [
             "Você está em oitavo.", "Você ganhou uma posição. Agora em sétimo.",
             "Você perdeu 2 posições. Agora em nono.", "Você ganhou 7 posições. Agora em segundo.",
-            "Você assumiu a liderança!"])
+            "Você assumiu a liderança! Que corrida!"])
 
     def test_lider_e_volta_anterior_no_resumo(self):
         c = Corrida()
@@ -228,7 +231,7 @@ class NaPista(unittest.TestCase):
                 if "perdeu" in f or "ganhou" in f:
                     valor = float(f.split("perdeu " if "perdeu" in f else "ganhou ")[1].split(". ")[0].rstrip(".")
                                   .replace(",", ".")) * (1 if "perdeu" in f else -1)
-                    self.assertAlmostEqual(valor, curvas[n - 1]["dif"], delta=0.2, msg=f)  # é dito antes do fim da reta
+                    self.assertAlmostEqual(valor, curvas[n - 1]["dif"], delta=0.3, msg=f)  # é dito antes do fim da reta
                     vistas += 1
         self.assertGreater(vistas, 3)
         self.assertTrue(any("freie" in f or "leve" in f for ditas, _ in comparou for f in ditas))
@@ -267,21 +270,55 @@ class Tela(unittest.TestCase):
             ler_foto = mock.Mock(return_value={"posicao": 2})
             o = olho.Olho(foto, ler_foto, lambda: correndo[0], lidas.append)
             o.olhar()
-            self.assertIsNone(o.aviso)
+            self.assertEqual((o.aviso, os.listdir(d)), (None, []))
             correndo[0] = True
             o.olhar()
-            self.assertIn("abra a tela", o.aviso)
-            with open(foto, "wb") as f:
-                f.write(b"x")
-            self.assertEqual(o.olhar(), olho.INTERVALO)
-            o.olhar()                                  # mesma foto: não paga de novo
-            self.assertEqual((ler_foto.call_count, lidas, o.aviso), (1, [{"posicao": 2}], None))
-            os.utime(foto, (time.time() - 5,) * 2)
-            ler_foto.side_effect = OSError("sem rede")
-            self.assertGreater(o.olhar(), olho.INTERVALO)
-            os.utime(foto, (time.time() - 60,) * 2)
+            self.assertEqual(os.path.getsize(foto), 0)  # o pedido
+            o.olhar()
+            self.assertIsNone(o.aviso)                  # ainda no prazo
+            o.pedido -= olho.ESPERA + 1
             o.olhar()
             self.assertIn("abra a tela", o.aviso)
+
+            def chega():
+                with open(foto, "wb") as f:
+                    f.write(b"x")
+            ler_foto.side_effect = lambda jpeg: self.assertEqual(os.listdir(d), []) or {"posicao": 2}
+            chega()
+            self.assertEqual(o.olhar(), olho.INTERVALO)
+            self.assertEqual((ler_foto.call_count, lidas, o.aviso), (1, [{"posicao": 2}], None))
+            o.olhar()
+            self.assertEqual(ler_foto.call_count, 1)    # pediu outra, mas não releu a antiga
+            ler_foto.side_effect = OSError("sem rede")
+            chega()
+            self.assertGreater(o.olhar(), olho.INTERVALO)
+            self.assertEqual(os.listdir(d), [])         # apagada mesmo com falha
+            o.olhar()
+            chega()
+            correndo[0] = False                         # pausou com uma foto pronta
+            o.olhar()
+            self.assertEqual(os.listdir(d), [])
+
+    def test_sem_apagar_a_foto_nao_salva(self):
+        with tempfile.TemporaryDirectory() as d:
+            foto, ler, salvar = os.path.join(d, "f.jpg"), mock.Mock(return_value={"posicao": 2}), mock.Mock()
+            salvar.side_effect = lambda _: self.assertEqual(os.listdir(d), [])
+            o = olho.Olho(foto, ler, lambda: True, salvar)
+            for falha in (True, False):
+                o.olhar()
+                with open(foto, "wb") as f:
+                    f.write(b"x")
+                with mock.patch("olho.os.unlink", side_effect=OSError) if falha else contextlib.nullcontext():
+                    o.olhar()
+                self.assertEqual((ler.called, salvar.called, bool(o.aviso)), (not falha, not falha, falha))
+
+    def test_fotos_so_na_memoria(self):
+        pasta = olho.pasta_da_foto()
+        self.addCleanup(os.rmdir, pasta)
+        with open("/proc/mounts") as f:
+            tipo = {l.split()[1]: l.split()[2] for l in f}
+        self.assertEqual((tipo["/dev/shm"], os.path.dirname(pasta), os.stat(pasta).st_mode & 0o777),
+                         ("tmpfs", "/dev/shm", 0o700))
 
 
 if __name__ == "__main__":

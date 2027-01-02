@@ -107,6 +107,23 @@ class F1(unittest.TestCase):
                 self.assertEqual(voltas[0]["nome_carro"], f"F1 {ano % 100}")
                 self.assertIn("Última volta.", falas)
 
+    def test_ao_vivo_com_todos_os_carros(self):
+        jogo = JogoF1()
+        t, *_ = self.montar(jogo)
+        f = jogo.fmt
+        s = bytearray(f.situacao * f.carros)
+        s[3 * f.situacao + 26], s[3 * f.situacao + 27] = 17, 4
+        t.receber(jogo.cab(7) + s)
+        p = ler(next(Piloto().volta(1)))
+        jogo.ultimas[0] = 88000
+        for volta in (2, 2, 3):
+            jogo.tempo += 1
+            for x in jogo.quadros(p, volta=volta):
+                t.receber(x)
+        self.assertEqual([(c["pos"], c["nome"]) for c in t.vivo][:4], [(1, "Norris"), (2, "Leclerc"), (3, "Sainz"), (4, "Você")])
+        self.assertEqual((t.vivo[0]["melhor"], t.vivo[3]["pneu"], t.vivo[3]["eu"]), (88000, "Médio", True))
+        self.assertEqual(t.vivo[3]["trechos"], [{"pneu": "Médio", "de": 2, "ate": 3, "idade": 4}])
+
     def correr(self, jogo, t, segundos):
         p = ler(Piloto().pacote(0, 0, 50, 2))
         for _ in range(segundos * 20):
@@ -158,7 +175,8 @@ class F1(unittest.TestCase):
             for d in piloto.volta(n):
                 p = ler(d)
                 sep.receber(p._replace(invalida=p.volta == 3))
-        self.assertEqual([v["valida"] for v in feitas], [True, False, True])
+        self.assertEqual([v["valida"] for v in feitas], [True, True, False, True])
+        del feitas[0]
         feitas[1]["tempo_ms"] = 1000          # cortou caminho: a mais rápida de todas
         ids = [banco.salvar(v) for v in feitas]
         self.assertEqual(banco.melhor_antes(ids[2])[0], ids[0])
@@ -205,7 +223,7 @@ class PelaTela(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.definir_jogo("outro")
         app.definir_jogo("acc")
-        self.assertIn("--ver-tela", app.estado()["radio"]["aviso"])
+        self.assertIn("não envia telemetria", app.estado()["radio"]["aviso"])
         self.assertTrue(app.correndo())
         for _ in range(2):
             app.ao_ler_tela({"posicao": 4, "volta": 2, "ultima_volta_s": 105.327, "lider_s": 3.0})

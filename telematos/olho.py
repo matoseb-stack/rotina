@@ -1,11 +1,13 @@
 """Lê a posição e as distâncias na imagem do jogo, que a telemetria não informa.
 
-O tela-ps5 salva uma foto da tela de tempos em tempos; a Claude lê os números escritos nela.
+O TeleMatos pede uma foto ao tela-ps5, a Claude lê os números escritos nela e a foto é apagada.
+Ela só passa pela memória RAM: nunca vai para o disco.
 """
 import base64
 import json
 import os
 import sys
+import tempfile
 import threading
 import time
 
@@ -13,7 +15,7 @@ from engenheiro import MODELO, pedir
 
 MODELO_ECONOMICO = "claude-haiku-5-5"
 INTERVALO = 8       # segundos entre leituras
-VALIDADE = 10       # foto mais velha que isto: a tela foi fechada
+ESPERA = 5          # sem foto depois disto: a tela está fechada
 
 INSTRUCAO = (
     "A imagem é a tela do jogo {} durante uma corrida. Leia só o que está escrito na interface do jogo. "
@@ -29,8 +31,11 @@ FORMATO = {"type": "object", "additionalProperties": False, "required": [*INTEIR
 
 
 def pasta_da_foto():
-    base = os.environ.get("XDG_RUNTIME_DIR") or os.path.expanduser("~/.cache")
-    return os.path.join(base, "telematos")
+    """Pasta nova, só do usuário, na memória RAM."""
+    for base in ("/dev/shm", os.environ.get("XDG_RUNTIME_DIR")):
+        if base and os.access(base, os.W_OK):
+            return tempfile.mkdtemp(prefix="telematos-", dir=base)
+    raise ValueError("falta a pasta /dev/shm, para as fotos não irem para o disco")
 
 
 def conferir(d):
@@ -61,24 +66,44 @@ class Olho(threading.Thread):
         self.intervalo = intervalo
         self.aviso = None
         self.falhas = 0
-        self.ultima = 0
+        self.pedido = None           # quando a foto foi pedida
+        self.parar = threading.Event()
+
+    def _pedir(self):
+        """Um arquivo vazio é o pedido de foto."""
+        os.close(os.open(self.foto, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600))
+        self.pedido = time.monotonic()
+
+    def _apagar(self):
+        """Apaga a foto. Devolve se ela não existe mais."""
+        self.pedido = None
+        try:
+            os.unlink(self.foto)
+        except OSError:
+            pass
+        return not os.path.lexists(self.foto)
 
     def olhar(self):
         """Uma leitura. Devolve quantos segundos esperar até a próxima."""
         if not self.correndo():      # no menu ou em pausa não gasta
+            self._apagar()
             return 1
         try:
-            quando = os.stat(self.foto).st_mtime
-            if time.time() - quando > VALIDADE:
-                raise FileNotFoundError
-            if quando == self.ultima:
-                return 0.5
+            if self.pedido is None:
+                self._pedir()
+                return 0.3
             with open(self.foto, "rb") as f:
                 jpeg = f.read()
         except OSError:
-            self.aviso = "Para saber a posição, abra a tela do PS5 pelo botão desta página."
-            return 1
-        self.ultima = quando
+            self.pedido, jpeg = None, b""
+        if not jpeg:
+            if self.pedido is None or time.monotonic() - self.pedido > ESPERA:
+                self.aviso = "Para saber a posição, abra a tela do PS5 pelo botão desta página."
+            return 0.3
+        # A ordem importa: a foto é apagada primeiro, e só depois os números dela são usados e salvos.
+        if not self._apagar():
+            self.aviso = "Não consegui apagar a foto da tela, então não li nem salvei nada dela."
+            return self.intervalo
         try:
             dados = self.ler(jpeg)
         except Exception as e:  # rede, limite, recusa
@@ -86,6 +111,9 @@ class Olho(threading.Thread):
             self.aviso = "A IA não conseguiu ler a tela. Tentando de novo."
             print(f"Leitura da tela falhou: {type(e).__name__}: {e}", file=sys.stderr)
             return min(120, self.intervalo * 2 ** min(self.falhas, 4))
+        del jpeg                     # nem a cópia em memória existe quando os números são salvos
+        if self.parar.is_set():      # desligado enquanto a IA lia
+            return 0
         self.falhas, self.aviso = 0, None
         self.entregar(dados)
         if not any(dados.values()):  # menu ou replay: olha com menos frequência
@@ -93,8 +121,8 @@ class Olho(threading.Thread):
         return self.intervalo
 
     def run(self):
-        while True:
-            time.sleep(self.olhar())
+        while not self.parar.is_set():
+            self.parar.wait(self.olhar())
 
 
 class VoltasLidas:
