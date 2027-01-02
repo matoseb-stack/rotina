@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 
 import analise
 import telemetria
-import voltas
+import telematos
 from banco import Banco
 from simulador import Piloto, cifrar
 
@@ -183,17 +183,18 @@ class DePontaAPonta(unittest.TestCase):
         self.addCleanup(self.ps5.close)
         self.banco = Banco(":memory:")
         self.banco.definir_ajuste("ip", "127.0.0.1")
-        self.app = voltas.App(self.banco, porta_ps5=self.ps5.getsockname()[1], porta_local=0, mudo=True)
-        voltas.Pedido.app = self.app
-        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), voltas.Pedido)
+        self.app = telematos.App(self.banco, porta_ps5=self.ps5.getsockname()[1], porta_local=0, porta_f1=0, mudo=True)
+        telematos.Pedido.app = self.app
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), telematos.Pedido)
         self.base = f"http://127.0.0.1:{self.srv.server_port}"
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
     def tearDown(self):
         self.srv.shutdown()
         self.srv.server_close()
-        self.app.fonte.parar.set()
-        self.app.fonte.join()
+        for f in (self.app.gt7, self.app.f1):
+            f.parar.set()
+            f.join()
         self.banco.fechar()
 
     def pedir(self, rota, corpo=None, **cab):
@@ -218,7 +219,10 @@ class DePontaAPonta(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(len(json.loads(self.pedir("/api/voltas")[1])["voltas"]), 2)
         self.assertEqual(self.pedir("/api/comparar?a=1&b=2")[0], 200)
-        falas = [m["texto"] for m in json.loads(self.pedir("/api/estado")[1])["radio"]["mensagens"]]
+        falas = []
+        while not any(f.startswith("Volta 2:") for f in falas) and time.time() < fim:  # o resumo sai logo depois
+            time.sleep(0.05)
+            falas = [m["texto"] for m in json.loads(self.pedir("/api/estado")[1])["radio"]["mensagens"]]
         self.assertTrue(any(f.startswith("Volta 1:") for f in falas) and any(f.startswith("Volta 2:") for f in falas))
         self.assertEqual(self.pedir("/api/comparar?a=1&b=99")[0], 404)
         self.assertEqual(self.pedir("/api/comparar?a=x")[0], 400)

@@ -18,7 +18,9 @@ CREATE TABLE IF NOT EXISTS pista (id INTEGER PRIMARY KEY, nome TEXT, tracado BLO
 CREATE TABLE IF NOT EXISTS volta (id INTEGER PRIMARY KEY, quando INTEGER NOT NULL,
   pista INTEGER NOT NULL REFERENCES pista(id), carro INTEGER NOT NULL REFERENCES carro(id),
   numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL, vmax REAL NOT NULL, gasto REAL NOT NULL,
-  largada INTEGER NOT NULL, dados BLOB NOT NULL);
+  largada INTEGER NOT NULL, dados BLOB NOT NULL, valida INTEGER NOT NULL DEFAULT 1);
+CREATE TABLE IF NOT EXISTS lida (id INTEGER PRIMARY KEY, quando INTEGER NOT NULL, jogo TEXT NOT NULL,
+  numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL);
 CREATE INDEX IF NOT EXISTS volta_grupo ON volta (pista, carro, tempo_ms);
 """
 CAMPOS = ("t", "x", "z", "vel", "acel", "freio", "marcha", "rpm")
@@ -47,6 +49,9 @@ class Banco:
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA journal_mode=WAL")
         self.con.executescript(ESQUEMA)
+        if "valida" not in [r["name"] for r in self.con.execute("PRAGMA table_info(volta)")]:  # banco antigo
+            self.con.execute("ALTER TABLE volta ADD COLUMN valida INTEGER NOT NULL DEFAULT 1")
+            self.con.commit()
 
     def fechar(self):
         with self.trava:
@@ -79,19 +84,37 @@ class Banco:
         todas = volta["amostras"]
         gasto = max(0.0, todas[0][8] - todas[-1][8])
         vmax = max(a[3] for a in todas)
-        am = todas[::3]  # 20 pontos por segundo bastam
+        am = todas[:1]
+        for a in todas:          # 20 pontos por segundo bastam
+            if a[0] - am[-1][0] > 0.045:
+                am.append(a)
         if am[-1] is not todas[-1]:
             am.append(todas[-1])
         dados = {c: [a[i] if CASAS[i] is None else round(a[i], CASAS[i]) for a in am]
                  for i, c in enumerate(CAMPOS)}
         with self.trava, self.con:
             pista, dados["s"] = self._achar_pista(am, volta["largada"])
-            self.con.execute("INSERT OR IGNORE INTO carro (id) VALUES (?)", (volta["carro"],))
+            self.con.execute("INSERT OR IGNORE INTO carro (id,nome) VALUES (?,?)",
+                             (volta["carro"], volta.get("nome_carro")))
+            if volta.get("nome_pista"):  # o F1 informa; o nome que você escreveu continua valendo
+                self.con.execute("UPDATE pista SET nome=? WHERE id=? AND nome IS NULL", (volta["nome_pista"], pista))
             return self.con.execute(
-                "INSERT INTO volta (quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,dados) "
-                "VALUES (?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO volta (quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,dados,valida) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?)",
                 (int(quando or time.time()), pista, volta["carro"], volta["numero"], volta["tempo_ms"],
-                 round(vmax, 1), round(gasto, 2), int(volta["largada"]), _compactar(dados))).lastrowid
+                 round(vmax, 1), round(gasto, 2), int(volta["largada"]), _compactar(dados),
+                 int(volta.get("valida", True)))).lastrowid
+
+    def salvar_lida(self, jogo, numero, tempo_ms):
+        """Tempo lido na imagem do jogo: sem traçado, não dá para comparar curva a curva."""
+        with self.trava, self.con:
+            self.con.execute("INSERT INTO lida (quando,jogo,numero,tempo_ms) VALUES (?,?,?,?)",
+                             (int(time.time()), jogo, numero, tempo_ms))
+
+    def listar_lidas(self, jogo):
+        with self.trava:
+            return [dict(r) for r in self.con.execute(
+                "SELECT quando,numero,tempo_ms FROM lida WHERE jogo=? ORDER BY id DESC LIMIT 500", (jogo,))]
 
     def _achar_pista(self, am, largada):
         for r in self.con.execute("SELECT * FROM pista ORDER BY id DESC").fetchall():
@@ -124,7 +147,7 @@ class Banco:
         with self.trava:
             return {
                 "voltas": [dict(r) for r in self.con.execute(
-                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada FROM volta ORDER BY id DESC")],
+                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,valida FROM volta ORDER BY id DESC")],
                 "pistas": {r["id"]: r["nome"] or f"Pista {r['id']}" for r in
                            self.con.execute("SELECT id,nome FROM pista")},
                 "carros": {r["id"]: r["nome"] or f"Carro {r['id']}" for r in
@@ -135,8 +158,28 @@ class Banco:
         """Melhor volta anterior na mesma pista e com o mesmo carro, ou None."""
         with self.trava:
             r = self._um("SELECT o.id, o.tempo_ms FROM volta v JOIN volta o ON o.pista=v.pista AND o.carro=v.carro "
-                         "AND o.id<v.id WHERE v.id=? ORDER BY o.tempo_ms LIMIT 1", ident)
+                         "AND o.id<v.id AND o.valida=1 WHERE v.id=? ORDER BY o.tempo_ms LIMIT 1", ident)
             return (r["id"], r["tempo_ms"]) if r else None
+
+    def tempo_anterior(self, ident):
+        """Tempo da volta logo antes desta, se foi na mesma pista, com o mesmo carro e há pouco; senão, None."""
+        with self.trava:
+            r = self._um("SELECT o.tempo_ms FROM volta v JOIN volta o ON o.pista=v.pista AND o.carro=v.carro "
+                         "AND o.numero=v.numero-1 AND v.quando-o.quando<1800 WHERE v.id=? AND o.id<v.id "
+                         "ORDER BY o.id DESC LIMIT 1", ident)
+            return r["tempo_ms"] if r else None
+
+    def guia(self, ident):
+        """Melhor volta da pista e do carro desta volta, pronta para o acompanhamento ao vivo."""
+        with self.trava:
+            # Largada parada distorce o começo: só serve se não houver outra.
+            r = self._um("SELECT o.carro, o.largada, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
+                         "AND o.carro=v.carro JOIN pista p ON p.id=v.pista WHERE v.id=? "
+                         "ORDER BY o.valida DESC, o.largada, o.tempo_ms LIMIT 1", ident)
+            if not r:
+                raise LookupError("volta não encontrada")
+        return {**analise.guia(_abrir(r["dados"]), _abrir(r["tracado"])), "carro": r["carro"],
+                "largada": bool(r["largada"])}
 
     def comparar(self, a, b):
         with self.trava:

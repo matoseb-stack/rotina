@@ -1,0 +1,125 @@
+"""Acompanha a volta em andamento, curva a curva, contra a sua melhor volta."""
+from analise import PASSO, _em, _no_segmento
+
+ANTES = 5.0      # segundos antes da freada em que a dica é dita
+TARDE = 2.5      # com menos que isto não dá tempo de ouvir
+MINIMO = 0.1     # segundos ganhos ou perdidos numa curva para valer um comentário
+
+
+def num(v, casas=1):
+    return f"{v:.{casas}f}".replace(".", ",")
+
+
+def motivo(freada, vmin, vmin_ref):
+    """Por que a curva foi pior que a da referência, ou texto vazio."""
+    if freada is not None and abs(freada) >= 10:
+        return f" Freou {abs(round(freada))} metros {'antes' if freada < 0 else 'depois'}."
+    if vmin < vmin_ref - 2:
+        return f" Passou {round(vmin_ref - vmin)} por hora mais lento."
+    return ""
+
+
+def dica(c):
+    """O que fazer na próxima vez nesta curva da comparação, ou None."""
+    if c["dif"] < 0.05:
+        return None
+    if c["freada"] is not None and abs(c["freada"]) >= 10:
+        return f"freie uns {abs(c['freada'])} metros mais {'tarde' if c['freada'] < 0 else 'cedo'}"
+    if c["vmin_a"] < c["vmin_b"] - 2:
+        return "leve mais velocidade"
+    return None
+
+
+class Guia:
+    def __init__(self, ref, dicas=()):
+        """`ref` vem de Banco.guia. `dicas`: pares (distância do meio da curva, texto)."""
+        self.ref = ref
+        self.carro = ref["carro"]
+        self.dicas = {}
+        self.por_distancia(dicas)
+        self.nova_volta()
+
+    def por_distancia(self, dicas):
+        novas = {}
+        for apice, texto in dicas:
+            k = min(range(len(self.ref["curvas"])), default=None,
+                    key=lambda i: abs(self.ref["curvas"][i]["apice"] - apice))
+            if k is not None and abs(self.ref["curvas"][k]["apice"] - apice) < 60:
+                novas[k] = texto
+        self.dicas = novas
+
+    def nova_volta(self):
+        self.i, self.k = 0, 0
+        self.perdido = False
+        self.ditas = set()
+        self._nova_curva(None)
+
+    def _nova_curva(self, atraso):
+        self.entrada = atraso   # quanto já perdia ao entrar na curva
+        self.freou, self.vmin = None, 1e9
+        self.comentou = False
+
+    def _onde(self, p):
+        """Distância na volta, ou None se o carro está fora do traçado."""
+        pista = self.ref["pista"]
+        melhor = (1e9, 0, 0)
+        for alcance in (12, 80):
+            for k in range(max(0, self.i - 2), min(len(pista) - 2, self.i + alcance) + 1):
+                f, d = _no_segmento(p.x, p.z, pista[k], pista[k + 1])
+                if d < melhor[0]:
+                    melhor = (d, k, f)
+            if melhor[0] < 30:
+                break
+        if melhor[0] > 60:
+            return None
+        self.i = max(self.i, melhor[1])
+        return (melhor[1] + melhor[2]) * PASSO
+
+    def passo(self, t, p):
+        """Recebe o tempo da volta e o pacote. Devolve o que dizer agora, ou None."""
+        r = self.ref
+        if self.perdido or self.k >= len(r["curvas"]):
+            return None
+        s = self._onde(p)
+        if s is None:       # saiu do traçado, foi ao box ou é outra pista: cala até a próxima volta
+            self.perdido = True
+            return None
+        t_ref = _em(r["s"], r["t"], s)
+        atraso = t - t_ref
+        if s >= r["curvas"][self.k]["fim"]:
+            self.k += 1
+            self._nova_curva(atraso)
+            if self.k >= len(r["curvas"]):
+                return None
+        c = r["curvas"][self.k]
+        if self.entrada is None and s >= c["inicio"]:
+            self.entrada = atraso
+        self.vmin = min(self.vmin, p.vel * 3.6)
+        if self.freou is None and p.freio > 10 and c["inicio"] <= s <= c["apice"]:
+            self.freou = s
+        for k in (self.k, self.k + 1):  # a dica da próxima curva sai ainda na saída desta
+            if k in self.dicas and k not in self.ditas and r["curvas"][k]["freada"] is not None:
+                falta = self._t(r["curvas"][k]["freada"]) - t_ref
+                if TARDE < falta <= ANTES:
+                    self.ditas.add(k)
+                    return f"Curva {k + 1}: {self.dicas[k]}."
+        if not self.comentou and t_ref >= max(self._t(c["apice"]) + 1.5, self._t(c["fim"]) - ANTES):
+            self.comentou = True
+            return self._comentar(self.k, atraso)
+        return None
+
+    def _t(self, s):
+        return _em(self.ref["s"], self.ref["t"], s)
+
+    def _comentar(self, k, atraso):
+        c = self.ref["curvas"][k]
+        if self.entrada is None or (k == 0 and self.ref["largada"]):
+            return None
+        dif = atraso - self.entrada
+        freada = None if self.freou is None or c["freada"] is None else self.freou - c["freada"]
+        if dif >= MINIMO:
+            return f"Curva {k + 1}: perdeu {num(dif)}." + motivo(freada, self.vmin, c["vmin"])
+        if dif <= -MINIMO:
+            return f"Curva {k + 1}: ganhou {num(-dif)}." + (
+                f" Freou {round(freada)} metros depois." if freada is not None and freada >= 10 else "")
+        return None

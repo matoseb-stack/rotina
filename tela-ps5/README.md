@@ -44,6 +44,7 @@ tela-ps5
 | `--720` | 720p em vez de 1080p (mais leve) |
 | `--30` | 30 quadros por segundo em vez de 60 (mais leve) |
 | `--mudo` | sem som |
+| `--foto ARQUIVO` | salva uma foto da tela a cada 2 segundos, para o programa de voltas ler a posição |
 | `--ip IP` | usa outro endereço, se o do PS5 mudou |
 | `--detalhes` | mostra o registro da conexão, para achar problemas |
 
@@ -51,7 +52,7 @@ Teclas: `F`, `F11` ou clique duplo para tela cheia; `Esc` ou `Q` para sair.
 
 Cabo de rede no PS5 e no computador reduz atraso e travadas.
 
-Para gravar e comparar suas voltas no Gran Turismo 7, veja o [Voltas GT7](../voltas-gt7).
+Para gravar e comparar suas voltas no Gran Turismo 7, veja o [TeleMatos](../telematos).
 
 ## Limites
 
