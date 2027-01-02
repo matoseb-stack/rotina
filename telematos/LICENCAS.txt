@@ -50,3 +50,8 @@ AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
 LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
+
+---------- guias.json ----------
+
+Marcos de freada resumidos, em palavras próprias, a partir destas páginas (endereços no arquivo):
+Gran Turismo Wiki (gran-turismo.fandom.com, CC BY-SA), Sim Racing News (simracenews.com) e Driver61 (driver61.com).

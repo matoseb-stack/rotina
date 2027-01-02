@@ -105,6 +105,7 @@ class Engenheiro:
         self.ant = None
         self.reinicio = Reinicio()
         self.solta = False              # a volta recomeçou fora da linha: o contador do jogo pode não andar mais
+        self.ultima = None              # a última volta salva, para responder às perguntas
         self._nova_corrida()
 
     def _nova_corrida(self):
@@ -326,6 +327,7 @@ class Engenheiro:
         `ref`: referência para acompanhar a próxima volta ao vivo.
         `medidas`: frases curtas sobre o que os sensores mostraram, da mais para a menos importante."""
         self.numero += 1
+        self.ultima = {"tempo_ms": tempo_ms, "melhor_ms": melhor_ms, "curvas": list(curvas)}
         if ref:
             self.guia = Guia(ref, [(c["apice"], t) for c in curvas if (t := dica(c))])
         dif = None if melhor_ms is None else (tempo_ms - melhor_ms) / 1000

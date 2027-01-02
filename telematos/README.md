@@ -76,7 +76,7 @@ mostra, e o TeleMatos roda os comandos. Ele não vê a sua senha nem guarda o c�
 | Recomendações | o que melhorar na pista e no carro da volta aberta em Análise |
 | Recordes | seu melhor tempo em cada pista com cada carro |
 | Sessões | voltas seguidas, com média, variação e combustível por volta |
-| Ao vivo | mapa, seu carro e o engenheiro. No F1, também a classificação, os tempos e os pneus de todos |
+| Ao vivo | mapa, seu carro, o engenheiro e as perguntas prontas para ele. No F1, também a classificação, os tempos e os pneus de todos |
 | Garagem | pistas, carros e modificações |
 | Ajustes | IP do PS5, engenheiro, celular, tema e unidades |
 
@@ -126,7 +126,35 @@ read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.l
 Ela só acontece quando você clica. É paga: até 4 pesquisas (US$ 0,01 cada) mais o texto lido e escrito. Vão para a
 Anthropic o jogo, a pista, o carro, seu melhor tempo as médias por curva, os pontos de frenagem, o conjunto de modificações e as recomendações já dadas. Confira as dicas nas fontes: a IA pode errar.
 
-### Termos técnicos
+- **Onde os guias mandam frear:** placas e marcos de 23 traçados do GT7, tirados de guias públicos, com o link de cada um.
+  Foram resumidos a partir de buscas na internet, não dizem de que carro são e podem ter erro: confira na fonte.
+
+### Freada por carro e por modificação
+
+As recomendações e os avisos usam só as voltas do mesmo carro com o conjunto de modificações em uso. Se você trocar de
+conjunto, os pontos antigos servem de ponto de partida, com um aviso, até a primeira volta boa com o novo. Além disso, o
+"Freia!" sai antes se você chegar à curva mais rápido que na volta de referência, e depois se chegar mais devagar.
+
+## Tipo de corrida (GT7)
+
+O GT7 não informa se a corrida é de lobby, diária ou do modo Sport. O TeleMatos descobre assim, do mais para o menos certo:
+
+1. **Você escolhe** em **Ao vivo → Tipo de corrida**.
+2. **Leitura da tela**, se estiver ligada: a IA olha até 3 vezes o menu antes da corrida. É paga.
+3. **Corrida diária:** anote as da semana em **Ajustes**. Ele reconhece quando o número de voltas e a pista ou a categoria
+   batem. Um lobby igual à corrida diária seria confundido com ela.
+4. Sem nada disso, diz só **Corrida** ou **Treino ou contra o relógio**.
+
+O tipo fica salvo em cada volta e dá para filtrar por ele. Com **Ajustes bloqueados (BoP)**, as voltas não contam para o
+seu conjunto de modificações.
+
+## Perguntar ao engenheiro
+
+Em **Ao vivo**, toque em uma das 9 perguntas ou aperte o número dela no teclado: como melhorar a volta, onde você perde
+tempo, a próxima freada, pneus, combustível, última volta, posição, voltas que faltam e repetir. A resposta sai em voz alta,
+é calculada no seu computador e não usa IA.
+
+## Termos técnicos
 
 - **Trail braking:** o programa mede onde você solta o freio em cada curva. Se a volta mais rápida soltava mais perto do
   ápice, ele diz quantos metros estender.
@@ -272,5 +300,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca teste_parear
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca teste_parear teste_corrida
 ```

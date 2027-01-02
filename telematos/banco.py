@@ -22,7 +22,7 @@ CREATE TABLE IF NOT EXISTS volta (id INTEGER PRIMARY KEY, quando INTEGER NOT NUL
   pista INTEGER NOT NULL REFERENCES pista(id), carro INTEGER NOT NULL REFERENCES carro(id),
   numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL, vmax REAL NOT NULL, gasto REAL NOT NULL,
   largada INTEGER NOT NULL, dados BLOB NOT NULL, valida INTEGER NOT NULL DEFAULT 1, piloto TEXT,
-  preparo INTEGER);
+  preparo INTEGER, modo TEXT);
 CREATE TABLE IF NOT EXISTS lida (id INTEGER PRIMARY KEY, quando INTEGER NOT NULL, jogo TEXT NOT NULL,
   numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL, pista TEXT, carro TEXT, piloto TEXT);
 CREATE TABLE IF NOT EXISTS dica (jogo TEXT, pista TEXT, carro TEXT, quando INTEGER NOT NULL, dados TEXT NOT NULL,
@@ -34,6 +34,7 @@ CREATE TABLE IF NOT EXISTS preparo (id INTEGER PRIMARY KEY, carro INTEGER NOT NU
   dados TEXT NOT NULL, em_uso INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS volta_grupo ON volta (pista, carro, tempo_ms);
 """
+BOP = 0              # no lugar do conjunto de modificações, nas corridas com os ajustes bloqueados
 CARRO_F1 = 1_000_000  # números a partir daqui são dos jogos de F1 (ver f1.py)
 CAMPOS = ("t", "x", "z", "vel", "acel", "freio", "marcha", "rpm")
 CASAS = (4, 2, 2, 1, 0, 0, None, 0)
@@ -59,13 +60,14 @@ class Banco:
             os.makedirs(pasta, exist_ok=True)
         self.trava = threading.RLock()
         self.comprimentos = {}
+        self.ajustes_bloqueados = False      # corrida com BoP: as modificações do carro não valem
         self.con = sqlite3.connect(caminho, check_same_thread=False)
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA journal_mode=WAL")
         self.con.executescript(ESQUEMA)
         # Bancos de versões antigas. `piloto` vazio: a volta é sua.
         for tabela, coluna, tipo in (("volta", "valida", "INTEGER NOT NULL DEFAULT 1"), ("volta", "piloto", "TEXT"),
-                                     ("volta", "preparo", "INTEGER"),
+                                     ("volta", "preparo", "INTEGER"), ("volta", "modo", "TEXT"),
                                      ("carro", "manual", "INTEGER NOT NULL DEFAULT 0"),
                                      ("lida", "pista", "TEXT"), ("lida", "carro", "TEXT"), ("lida", "piloto", "TEXT")):
             if coluna not in [r["name"] for r in self.con.execute(f"PRAGMA table_info({tabela})")]:
@@ -194,11 +196,34 @@ class Banco:
             r = self._um("SELECT nome,dados FROM preparo WHERE carro=? AND em_uso=1", carro)
         return r and {"nome": r["nome"], "pecas": catalogo.por_extenso(json.loads(r["dados"]))}
 
+    def _conjunto(self, carro):
+        """O conjunto de modificações que vale agora: o número, BOP ou None se não há nenhum em uso."""
+        if carro >= CARRO_F1:
+            return None
+        if self.ajustes_bloqueados:
+            return BOP
+        r = self._um("SELECT id FROM preparo WHERE carro=? AND em_uso=1", carro)
+        return r and r[0]
+
+    def _so_do_conjunto(self, pista, carro):
+        """Trecho de SQL que deixa só as voltas com o conjunto de agora. Sem nenhuma, não filtra."""
+        c = self._conjunto(carro)
+        tem = self._um("SELECT 1 FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1 AND piloto IS NULL "
+                       "AND preparo IS ?", pista, carro, c)
+        return f"AND preparo IS {'NULL' if c is None else int(c)}" if tem else ""
+
+    def conjunto(self, pista, carro):
+        """{"nome", "mesmo"}: o conjunto de agora e se as recomendações vêm de voltas com ele."""
+        with self.trava:
+            c = self._conjunto(carro)
+            r = self._um("SELECT nome FROM preparo WHERE id=?", c)
+            return {"nome": "com BoP" if c == BOP else r and r[0], "mesmo": bool(self._so_do_conjunto(pista, carro))}
+
     def por_preparo(self, pista, carro):
         """[(modificações ou None, melhor tempo, voltas)], da mais rápida para a mais lenta."""
         with self.trava:
             return [tuple(r) for r in self.con.execute(
-                "SELECT p.nome, MIN(v.tempo_ms), COUNT(*) FROM volta v LEFT JOIN preparo p ON p.id=v.preparo "
+                f"SELECT CASE WHEN v.preparo={BOP} THEN 'com BoP' ELSE p.nome END, MIN(v.tempo_ms), COUNT(*) FROM volta v LEFT JOIN preparo p ON p.id=v.preparo "
                 "WHERE v.pista=? AND v.carro=? AND v.largada=0 AND v.valida=1 AND v.piloto IS NULL "
                 "GROUP BY v.preparo ORDER BY 2", (pista, carro))]
 
@@ -263,13 +288,13 @@ class Banco:
                              pista, volta["carro"], piloto, volta["tempo_ms"])
                 if r:
                     return r[0]
-            uso = None if piloto else self._um("SELECT id FROM preparo WHERE carro=? AND em_uso=1", volta["carro"])
+            uso = None if piloto else self._conjunto(volta["carro"])
             return self.con.execute(
-                "INSERT INTO volta (quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,dados,valida,piloto,preparo) "
-                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?)",
+                "INSERT INTO volta (quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,dados,valida,piloto,preparo,modo) "
+                "VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)",
                 (int(quando or time.time()), pista, volta["carro"], volta["numero"], volta["tempo_ms"],
                  round(vmax, 1), round(gasto, 2), int(volta["largada"]), _compactar(dados),
-                 int(volta.get("valida", True)), piloto, uso and uso[0])).lastrowid
+                 int(volta.get("valida", True)), piloto, uso, volta.get("modo"))).lastrowid
 
     def salvar_lida(self, jogo, numero, tempo_ms, pista=None, carro=None, piloto=None):
         """Só o tempo, sem telemetria: não dá para comparar curva a curva."""
@@ -295,7 +320,8 @@ class Banco:
             return {"id": r["id"], "numero": r["numero"], "tempo_ms": r["tempo_ms"], "dados": _abrir(r["dados"])}
         with self.trava:
             # Largada parada e volta inválida distorcem a comparação.
-            filtro = "FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1 AND piloto IS NULL"
+            filtro = "FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1 AND piloto IS NULL " \
+                + self._so_do_conjunto(pista, carro)
             m = self._um(f"SELECT * {filtro} ORDER BY tempo_ms LIMIT 1", pista, carro)
             if not m:
                 return None, [], None
@@ -404,7 +430,7 @@ class Banco:
         with self.trava:
             return {
                 "voltas": [dict(r) for r in self.con.execute(
-                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,valida,piloto,preparo FROM volta "
+                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,valida,piloto,preparo,modo FROM volta "
                     + filtro + " ORDER BY id DESC")],
                 "pistas": {r["id"]: r["nome"] or f"Pista {r['id']}" for r in
                            self.con.execute("SELECT id,nome FROM pista")},
@@ -438,7 +464,7 @@ class Banco:
             # Largada parada distorce o começo: só serve se não houver outra.
             r = self._um("SELECT o.id, o.pista, o.numero, o.carro, o.largada, o.piloto, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
                          "AND o.carro=v.carro JOIN pista p ON p.id=v.pista WHERE v.id=? "
-                         "ORDER BY o.piloto IS NOT NULL, o.valida DESC, o.largada, o.tempo_ms LIMIT 1", ident)
+                         "ORDER BY o.piloto IS NOT NULL, o.valida DESC, o.largada, o.preparo IS NOT v.preparo, o.tempo_ms LIMIT 1", ident)
             if not r:
                 raise LookupError("volta não encontrada")
             voltas = [{"de": r["piloto"] or f"volta {r['numero']}", "minha": not r["piloto"], "dados": _abrir(r["dados"])}]
@@ -453,7 +479,7 @@ class Banco:
         with self.trava:
             minhas = self.con.execute(
                 "SELECT numero,dados FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1 AND piloto IS NULL "
-                "AND id<>? ORDER BY id DESC LIMIT ?", (pista, carro, menos, quantas)).fetchall()
+                + self._so_do_conjunto(pista, carro) + " AND id<>? ORDER BY id DESC LIMIT ?", (pista, carro, menos, quantas)).fetchall()
             rival = self._um("SELECT piloto,dados FROM volta WHERE pista=? AND carro=? AND piloto IS NOT NULL "
                              "ORDER BY tempo_ms LIMIT 1", pista, carro)
         return [{"de": f"volta {v['numero']}", "minha": True, "dados": _abrir(v["dados"])} for v in minhas] + (

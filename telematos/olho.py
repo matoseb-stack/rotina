@@ -24,9 +24,13 @@ INSTRUCAO = (
     "colocado. frente_s: para o carro logo à frente. atras_s: para o carro logo atrás. "
     "volta: número da volta atual. ultima_volta_s: tempo da última volta completada pelo piloto, em segundos, "
     "como 105.327 para 1:45.327; não confunda com a melhor volta nem com a volta em andamento. "
-    "Se a imagem for menu, replay ou outro jogo, responda null em tudo.")
+    "modo: o tipo de corrida, só se um texto da tela disser: 'lobby' para sala online (lobby, sala, multijogador), 'diaria' "
+    "para corrida diária (daily race), 'sport' para o modo Sport ou um campeonato online, 'solo' para contra o relógio. "
+    "Se a imagem for menu, replay ou outro jogo, responda null em tudo, menos em modo.")
+TIPOS = ("lobby", "diaria", "sport", "solo")
 INTEIROS, TEMPOS = ("posicao", "carros", "volta"), ("lider_s", "frente_s", "atras_s", "ultima_volta_s")
-FORMATO = {"type": "object", "additionalProperties": False, "required": [*INTEIROS, *TEMPOS], "properties": {
+FORMATO = {"type": "object", "additionalProperties": False, "required": [*INTEIROS, *TEMPOS, "modo"], "properties": {
+    "modo": {"type": ["string", "null"], "enum": [*TIPOS, None]},
     **{c: {"type": ["integer", "null"]} for c in INTEIROS}, **{c: {"type": ["number", "null"]} for c in TEMPOS}}}
 
 
@@ -49,6 +53,7 @@ def conferir(d):
     for c in TEMPOS[:3]:
         v = d.get(c)
         saida[c] = bom(abs(v) if isinstance(v, (int, float)) else None, 0, 600)
+    saida["modo"] = d.get("modo") if d.get("modo") in TIPOS else None
     return saida
 
 
