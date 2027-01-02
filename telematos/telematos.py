@@ -21,6 +21,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import analise
+import catalogo
 from banco import Banco
 from engenheiro import Engenheiro, Voz, ia_do_ambiente
 from f1 import PORTA as PORTA_F1, ReceptorF1
@@ -44,7 +45,7 @@ def _versao():
     """Muda quando qualquer arquivo do programa muda."""
     h = hashlib.sha256()
     for nome in sorted(os.listdir(AQUI)):
-        if nome.endswith((".py", ".html")):
+        if nome.endswith((".py", ".html", ".json")):
             with open(os.path.join(AQUI, nome), "rb") as f:
                 h.update(f.read())
     return h.hexdigest()[:12]
@@ -165,7 +166,7 @@ class Ponte:
 
 
 class App:
-    def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, porta_f1=PORTA_F1, **portas):
+    def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, porta_f1=PORTA_F1, economica=False, **portas):
         self.banco = banco
         self.simular = simular
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
@@ -176,7 +177,7 @@ class App:
         self.voz.start()
         self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
         self.engenheiro.ao_vivo = banco.ajuste("ao_vivo") != "0"
-        self.olho = None
+        self.olho, self.ler_tela, self.economica = None, ler_tela, economica
         self.jogo = banco.ajuste("jogo")
         if self.jogo not in treino.JOGOS:
             self.jogo = "gt7"
@@ -194,10 +195,7 @@ class App:
                                   self.ao_rival)
             self.f1.start()
         if ler_tela and not simular:
-            self.foto = os.path.join(pasta_da_foto(), "tela.jpg")
-            self.olho = Olho(self.foto, lambda jpeg: ler_tela(jpeg, PELA_TELA.get(self.jogo, "Gran Turismo 7")),
-                             self.correndo, self.ao_ler_tela)
-            self.olho.start()
+            self.definir_olho(True)
         self.gt7.start()
 
     @property
@@ -207,6 +205,34 @@ class App:
 
     def ao_placar_f1(self, placar):
         return self.engenheiro.leitura(placar)
+
+    def falta_para_ver(self):
+        """O que impede o engenheiro de ver a tela, ou None."""
+        if self.simular:
+            return "na demonstração não há tela do PS5"
+        if not self.ler_tela and not self.chave:
+            return "abra o programa com a chave da API"
+        if not self.ler_tela and not achar_tela():
+            return "instale o tela-ps5"
+        return None
+
+    def definir_olho(self, ligar):
+        """Liga ou desliga a leitura da tela. Não fica salvo: é pago, então começa sempre desligado."""
+        if ligar and not self.olho:
+            falta = self.falta_para_ver()
+            if falta:
+                raise ValueError(f"para o engenheiro ver a tela, {falta}")
+            ler = self.ler_tela or leitor(self.chave, self.economica)
+            self.foto = os.path.join(pasta_da_foto(), "tela.jpg")
+            self.lidas = VoltasLidas(self.ao_ler_volta)
+            self.olho = Olho(self.foto, lambda jpeg: ler(jpeg, PELA_TELA.get(self.jogo, "Gran Turismo 7")),
+                             self.correndo, self.ao_ler_tela)
+            self.olho.start()
+        elif not ligar and self.olho:
+            olho, self.olho = self.olho, None
+            olho.parar.set()
+            olho.join(1)
+            shutil.rmtree(os.path.dirname(self.foto), ignore_errors=True)
 
     def ao_ler_tela(self, d):
         self.engenheiro.leitura(d)
@@ -246,7 +272,7 @@ class App:
             nomes = str(pista or "").strip()[:80], str(carro or "").strip()[:80]
             lidas = [v for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
             tempos = [v["tempo_ms"] for v in lidas if not v["piloto"]]
-            manual = None
+            manual = preparo = None
             locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
             melhor = min(tempos, default=None)
             rivais = treino.dos_rivais(melhor, [v for v in lidas if v["piloto"]])
@@ -259,12 +285,14 @@ class App:
             manual = self.banco.manual(carro)
             if m and manual:
                 locais["itens"] += treino.da_embreagem(outras[0] if outras else m)
+            locais["itens"] += treino.dos_preparos(self.banco.por_preparo(pista, carro))
+            preparo = self.banco.preparo_em_uso(carro)
             r = self.banco.rival(pista, carro) if m else None
             rivais = treino.contra(m, r, pontos) if r else []
         mostrar = {"voltas": locais["itens"], "rivais": rivais, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
                    "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
         enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
-                  "cambio_manual_com_embreagem": manual, "contra_outro_piloto": rivais,
+                  "cambio_manual_com_embreagem": manual, "modificacoes_do_carro": preparo, "contra_outro_piloto": rivais,
                   "melhor_volta": treino.relogio(melhor) if melhor else None,
                   "curvas_em_media_contra_a_melhor_volta": locais["curvas"]}
         return mostrar, enviar
@@ -351,10 +379,7 @@ class App:
         if self.servidor_celular:
             self.servidor_celular.shutdown()
             self.servidor_celular.server_close()
-        if self.olho:
-            self.olho.parar.set()
-            self.olho.join(1)
-            shutil.rmtree(os.path.dirname(self.foto), ignore_errors=True)
+        self.definir_olho(False)
 
     def ao_completar(self, volta):
         try:
@@ -387,7 +412,7 @@ class App:
         aviso = self.olho and self.olho.aviso
         if self.jogo in PELA_TELA and not self.olho:
             aviso = f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5, então o engenheiro não fala nele."
-        return {"versao": VERSAO, "ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo,
+        return {"versao": VERSAO, "ip": self.gt7.ip, "le_tela": self.olho is not None, "falta_para_ver": self.falta_para_ver(), "jogo": self.jogo,
                 "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
                 "celular": self.endereco_celular(), "remoto": False,
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
@@ -496,7 +521,11 @@ class Pedido(BaseHTTPRequestHandler):
                 "background_color": "#000000", "theme_color": "#000000",
                 "icons": [{"src": "/icone.svg", "sizes": "any", "type": "image/svg+xml"}]}), "application/manifest+json")
         elif url.path == "/api/voltas":
-            self._responder(200, {**banco.listar(self.app.jogo), "lidas": banco.listar_lidas(self.app.jogo)})
+            self._responder(200, {**banco.listar(self.app.jogo), "lidas": banco.listar_lidas(self.app.jogo),
+                                  "extras": banco.extras(self.app.jogo), "preparos": banco.preparos()})
+        elif url.path == "/api/catalogo":
+            self._responder(200, {"carros": sorted(catalogo.CARROS.values()), "pistas": catalogo.PISTAS,
+                                  "pecas": catalogo.PECAS})
         elif url.path == "/api/comparar":
             self._responder(200, banco.comparar(int(q.get("a", 0)), int(q.get("b", 0))))
         elif url.path == "/api/recomendar":
@@ -547,6 +576,22 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/manual":
             if not app.banco.definir_manual(int(d.get("id", 0)), bool(d.get("manual"))):
                 raise LookupError("carro não encontrado")
+        elif caminho == "/api/adicionar":
+            carro = app.banco.adicionar(app.jogo, d.get("tipo"), str(d.get("nome", "")).strip()[:80])
+            return self._responder(200, {"carro": carro})
+        elif caminho == "/api/remover":
+            if not app.banco.remover(int(d.get("id", 0))):
+                raise LookupError("não está mais na lista")
+        elif caminho == "/api/preparo":
+            return self._responder(200, {"id": app.banco.salvar_preparo(
+                int(d.get("id") or 0), int(d.get("carro") or 0), str(d.get("nome", "")).strip()[:40], d.get("dados"))})
+        elif caminho == "/api/usar-preparo":
+            app.banco.usar_preparo(int(d.get("carro") or 0), int(d.get("id") or 0))
+        elif caminho == "/api/apagar-preparo":
+            if not app.banco.apagar_preparo(int(d.get("id", 0))):
+                raise LookupError("modificações não encontradas")
+        elif caminho == "/api/olho":
+            app.definir_olho(bool(d.get("ligar")))
         elif caminho == "/api/celular":
             app.definir_celular(bool(d.get("ligar")))
         elif caminho == "/api/encerrar":
@@ -576,7 +621,7 @@ class PedidoCelular(Pedido):
             time.sleep(1)            # desanima quem tenta adivinhar
             self.close_connection = True
             return self._responder(403, "Abra o endereço completo que aparece no TeleMatos do computador.", "text/plain")
-        if caminho in ("/api/encerrar", "/api/celular", "/api/tela"):
+        if caminho in ("/api/encerrar", "/api/celular", "/api/tela", "/api/olho"):
             self.close_connection = True
             return self._responder(403, {"erro": "isso só dá para fazer no computador"})
         self._executar(acao)
@@ -624,7 +669,7 @@ def main():
     arg.add_argument("--ia", action="store_true", help="comentário da Claude a cada volta (usa ANTHROPIC_API_KEY)")
     arg.add_argument("--ver-tela", action="store_true",
                      help="com --ia: lê a posição e a distância do líder na imagem do jogo (precisa do tela-ps5)")
-    arg.add_argument("--economica", action="store_true", help="com --ver-tela: lê a tela com um modelo mais barato")
+    arg.add_argument("--economica", action="store_true", help="lê a tela com um modelo mais barato")
     arg.add_argument("--mudo", action="store_true", help="engenheiro só em texto")
     arg.add_argument("--sem-navegador", action="store_true", help="não abre o navegador")
     arg.add_argument("--porta", type=int, default=PORTA, help=f"porta da página (padrão {PORTA})")
@@ -664,7 +709,9 @@ def main():
         trazer_voltas_antigas(arquivo)
     banco = Banco(arquivo)
     try:
-        app = App(banco, op.simular, ia, op.mudo, ler_tela)
+        app = App(banco, op.simular, ia, op.mudo, ler_tela, economica=op.economica)
+    except ValueError as e:
+        sys.exit(f"Não consegui abrir: {e}.")
     except OSError:
         sys.exit("A porta da telemetria (33740) está ocupada. Feche o outro programa que lê o GT7.")
     if op.ip and not op.simular:

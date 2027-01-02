@@ -35,7 +35,7 @@ def pasta_da_foto():
     for base in ("/dev/shm", os.environ.get("XDG_RUNTIME_DIR")):
         if base and os.access(base, os.W_OK):
             return tempfile.mkdtemp(prefix="telematos-", dir=base)
-    sys.exit("--ver-tela precisa de /dev/shm, para as fotos não irem para o disco.")
+    raise ValueError("falta a pasta /dev/shm, para as fotos não irem para o disco")
 
 
 def conferir(d):
@@ -112,6 +112,8 @@ class Olho(threading.Thread):
             print(f"Leitura da tela falhou: {type(e).__name__}: {e}", file=sys.stderr)
             return min(120, self.intervalo * 2 ** min(self.falhas, 4))
         del jpeg                     # nem a cópia em memória existe quando os números são salvos
+        if self.parar.is_set():      # desligado enquanto a IA lia
+            return 0
         self.falhas, self.aviso = 0, None
         self.entregar(dados)
         if not any(dados.values()):  # menu ou replay: olha com menos frequência

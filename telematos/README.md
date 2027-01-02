@@ -5,7 +5,8 @@ Roda no Linux, abre no navegador e guarda tudo no seu computador. Nada vai para 
 Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 
 - Grava sozinho cada volta completa: tempo, velocidade, acelerador, freio, marcha, giro e traçado.
-- Reconhece a pista pelo traçado. Você dá o nome uma vez.
+- Reconhece a pista pelo traçado. Você escolhe o nome uma vez.
+- No GT7, já sabe o nome de quase 600 carros e guarda as modificações de cada um.
 - Compara duas voltas metro a metro e mostra em que curva você ganhou ou perdeu tempo.
 - Recomenda o que melhorar, com base nas suas voltas, nas de outros pilotos e, se você pedir, na internet.
 - Fala a língua do automobilismo: trail braking, ápice, retomada e ponta-taco.
@@ -24,7 +25,7 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 | Recomendações das suas voltas | curva a curva | curva a curva | só pela regularidade dos tempos |
 | Voltas de outros pilotos | por arquivo | o rival do Contra o Relógio, ou por arquivo | você anota o tempo |
 | Recomendações da internet | sim | sim | sim |
-| Posição e líder | com `--ia --ver-tela` | sim, com o nome dos pilotos | com `--ia --ver-tela` |
+| Posição e líder | lendo a tela | sim, com o nome dos pilotos | lendo a tela |
 
 Não encontramos telemetria do ACC e do Assetto Corsa no PS5: as que existem são só para PC.
 
@@ -55,6 +56,18 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 ```
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
+
+## Pistas, carros e modificações
+
+Abra **Pistas, carros e modificações**, abaixo das recomendações.
+
+- **Adicionar pista ou carro:** em qualquer jogo. Serve para o que ainda não está na lista, como um carro recém-lançado.
+- **Modificações (só no GT7):** escolha o carro, preencha as peças e os ajustes que você instalou e clique em
+  **Salvar e usar**. Dá para ter vários conjuntos por carro. As voltas seguintes ficam marcadas com o conjunto em uso, e
+  as recomendações mostram a melhor volta com cada um. A busca com a IA também recebe essa lista.
+
+O GT7 não informa as peças, então o programa não as descobre sozinho. Os nomes das peças foram escritos de memória e
+podem diferir um pouco dos do jogo. O que faltar vai em "Outras peças e ajustes".
 
 ## Recomendações
 
@@ -125,18 +138,19 @@ padrão. É pago por uso, e os números da volta são enviados à Anthropic. A c
 read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos --ia
 ```
 
-### Ultrapassagens e líder (leitura da tela, desligada)
+### Ultrapassagens e líder (leitura da tela, começa desligada)
 
 No F1, tudo isso vem da telemetria: não precisa de IA nem de fotos.
 
-No GT7, a telemetria não traz os adversários, e no ACC e no Assetto Corsa não há telemetria. Mas a imagem mostra a sua posição e as distâncias. Com `--ver-tela`, o
-[tela-ps5](../tela-ps5) tira fotos da tela e a Claude lê esses números:
+No GT7, a telemetria não traz os adversários, e no ACC e no Assetto Corsa não há telemetria. Mas a imagem mostra a sua posição e as distâncias. Com **Ver a tela do PS5** marcado, no quadro do engenheiro, o
+[tela-ps5](../tela-ps5) tira fotos da tela e a Claude lê esses números. Abra o programa com a chave da API:
 
 ```bash
-read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos --ia --ver-tela
+read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos
 ```
 
-Depois clique em **Ver tela do PS5** na página e deixe a janela aberta durante a corrida.
+Marque **Ver a tela do PS5**, clique no botão **Ver tela do PS5**, no alto, e deixe a janela aberta durante a corrida.
+Para já abrir com a leitura ligada, use `--ia --ver-tela`.
 
 - A leitura é feita a cada 8 segundos, então o aviso de posição chega com alguns segundos de atraso.
 - A distância do líder só é dita quando o jogo a mostra. O que não estiver na tela ele não fala.
@@ -160,7 +174,8 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 
 - Ainda não foi testado com um PS5 real. O protocolo do GT7 não é oficial e pode mudar com atualizações.
 - Só voltas inteiras são salvas. Entrar no meio, reiniciar ou perder a rede por mais de meio segundo descarta a volta.
-- O GT7 não informa o nome da pista nem do carro, só o número do carro. Por isso você dá os nomes.
+- O GT7 não informa a pista, só o número do carro. Os nomes dos carros e das pistas vêm do
+  [gt7info](https://github.com/ddm999/gt7info), de Daniel Lee. Carro mais novo que a lista aparece só com o número.
 - O GT7 também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
 - Só um programa por vez pode receber a telemetria. Não use junto com o antigo `engenheiro.py`.
 - Não há um banco público de voltas, como no Garage61: as de outros pilotos vêm por arquivo ou pelo rival do F1.
@@ -169,5 +184,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem
 ```

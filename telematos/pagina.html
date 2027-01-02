@@ -109,6 +109,15 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 #celular{margin-bottom:12px}#ecelular{margin:0}
 input[type=checkbox]{min-height:0;accent-color:var(--tinta);vertical-align:middle}#lmanual{display:block}
 #curvas td,#curvas th{white-space:nowrap}
+#garagem{margin-bottom:12px}#garagem summary{font-weight:600;cursor:pointer}
+#garagem h3{font-size:13px;font-weight:500;color:var(--fraca);margin:14px 0 4px}
+#garagem .linha input{width:min(300px,100%)}#garagem .linha select{max-width:100%}
+#extras{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}#extras:empty{display:none}
+#extras span{display:inline-flex;align-items:center;gap:6px;border:1px solid var(--linha);padding:2px 2px 2px 10px;font-size:13px}
+.pecas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 12px}
+.pecas label{font-size:13px}.pecas input,.pecas select{display:block;width:100%;font-size:15px}
+dialog{border:1px solid var(--tinta);background:var(--papel);color:var(--tinta);padding:16px;width:min(440px,92vw)}
+dialog::backdrop{background:#0009}dialog h2{font-size:15px;margin:0 0 10px}dialog input{width:100%}
 </style>
 </head>
 <body>
@@ -133,6 +142,7 @@ input[type=checkbox]{min-height:0;accent-color:var(--tinta);vertical-align:middl
     <div class="opcoes"><label><input type="checkbox" id="voz"> Falar em voz alta</label>
       <label id="lvozaqui" hidden><input type="checkbox" id="vozaqui"> Falar neste celular</label>
       <label title="Dicas antes da freada e o resultado de cada curva."><input type="checkbox" id="aovivo"> Curva a curva</label>
+      <label id="lolho" title="A IA lê a posição e as distâncias em fotos da tela do jogo."><input type="checkbox" id="olho"> Ver a tela do PS5</label>
       <label title="Só para corridas por tempo. Zero desliga.">Corrida por tempo: <input type="number" id="duracao" min="0" max="1440"> min</label></div>
     <p class="ajuda" id="avisoradio"></p></section>
 </aside>
@@ -151,6 +161,8 @@ input[type=checkbox]{min-height:0;accent-color:var(--tinta);vertical-align:middl
       <li>Entre na pista. Uma volta é salva quando você cruza a linha de chegada.</li>
     </ol>
   </section>
+  <dialog id="dnome"><form method="dialog"><h2></h2><input id="inome" maxlength="80" autocomplete="off"><div class="linha"><button value="ok">Salvar</button><button value="" formnovalidate>Cancelar</button></div></form></dialog>
+  <datalist id="catpistas"></datalist><datalist id="catcarros"></datalist>
   <form id="anotar" class="painel" hidden>
     <h2>Anotar uma volta</h2>
     <div class="linha"><input id="apista" list="pistas" placeholder="Pista" aria-label="Pista" maxlength="80"><input id="acarro" list="carros" placeholder="Carro" aria-label="Carro" maxlength="80"><input id="atempo" placeholder="1:45,327" aria-label="Tempo da volta"><input id="apiloto" placeholder="Piloto (vazio: você)" aria-label="Piloto, se não foi você" maxlength="40"><button>Salvar volta</button></div>
@@ -169,6 +181,20 @@ input[type=checkbox]{min-height:0;accent-color:var(--tinta);vertical-align:middl
       <code>read -rsp "Chave da API: " ANTHROPIC_API_KEY &amp;&amp; export ANTHROPIC_API_KEY &amp;&amp; ~/.local/bin/telematos</code></div>
     <p class="ajuda" id="ravisos"></p>
   </section>
+  <details id="garagem" class="painel">
+    <summary id="tgaragem"></summary>
+    <div class="linha"><form id="fpista"><input id="npista" list="catpistas" placeholder="Nome da pista" aria-label="Nome da pista" maxlength="80" autocomplete="off"> <button>Adicionar pista</button></form>
+      <form id="fcarro"><input id="ncarro" list="catcarros" placeholder="Nome do carro" aria-label="Nome do carro" maxlength="80" autocomplete="off"> <button>Adicionar carro</button></form></div>
+    <div id="extras"></div>
+    <p class="ajuda" id="ajextras"></p>
+    <form id="fpreparo" hidden>
+      <h3>Modificações do carro</h3>
+      <div class="linha"><select id="pcarro" aria-label="Carro"></select><select id="ppreparo" aria-label="Conjunto de modificações"></select><input id="pnome" placeholder="Nome, ex.: Corrida 700 PP" aria-label="Nome do conjunto" maxlength="40" autocomplete="off"></div>
+      <div id="pecas"></div>
+      <div class="linha"><button id="psalvar">Salvar e usar</button><button type="button" id="pusar"></button><button type="button" id="papagar">Apagar</button></div>
+      <p class="ajuda" id="puso"></p>
+    </form>
+  </details>
   <section id="lidas" hidden>
     <div class="painel"><table><thead><tr><th>Pista</th><th>Carro</th><th>Quando</th><th class="n">Tempo</th><th class="n">Para a melhor</th><th></th></tr></thead><tbody></tbody></table></div>
   </section>
@@ -215,7 +241,7 @@ function embaralhar(e,texto){
   giros.set(e,requestAnimationFrame(passo));
 }
 const erro=m=>{$('erro').textContent=m||''};
-let dados={voltas:[],pistas:{},carros:{},lidas:[],manuais:[]},jogo=null,pelaTela=false,feitas=0,a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
+let dados={voltas:[],pistas:{},carros:{},lidas:[],manuais:[],extras:[],preparos:[]},catalogo=null,sujo=false,jogo=null,pelaTela=false,feitas=0,a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
 
 async function api(rota,corpo){
   const r=await fetch('/api/'+rota,corpo?{method:'POST',headers:{'X-Voltas':'1'},body:JSON.stringify(corpo)}:{});
@@ -236,17 +262,62 @@ function filtros(pista){
   const carros=[...new Set(dados.voltas.filter(v=>v.pista==$('pista').value).map(v=>v.carro))];
   opcoes($('carro'),[['todos','Todos os carros'],...carros.map(p=>[p,dados.carros[p]])],$('carro').value||'todos');
 }
+const preparo=v=>dados.preparos.find(p=>p.id===v.preparo)?.nome;
+// Pistas e carros seus e, no GT7, as peças de cada carro.
+function garagem(){
+  const gt7=jogo==='gt7',nomes=t=>dados.extras.filter(x=>x.tipo===t).map(x=>x.nome);
+  $('tgaragem').textContent=gt7?'Pistas, carros e modificações':'Pistas e carros';
+  for(const t of ['pista','carro'])$('cat'+t+'s').replaceChildren(...[...new Set([...nomes(t),...gt7&&catalogo?catalogo[t+'s']:[]])].map(value=>el('option',{value})));
+  $('extras').replaceChildren(...dados.extras.map(x=>el('span',{},x.nome,el('button',{className:'marca',textContent:'Remover',ariaLabel:'Remover '+x.nome,onclick:tentar(async()=>{await api('remover',{id:x.id});await recarregar()})}))));
+  $('ajextras').textContent=gt7?'O GT7 não informa a pista: depois da primeira volta nela, clique em Renomear e escolha o nome. Se um carro novo aparecer só com o número, renomeie também.':pelaTela?'O que você adicionar aparece como sugestão ao anotar uma volta.':'O F1 informa a pista e o carro sozinho. O que você adicionar aparece como sugestão em Renomear.';
+  $('fpreparo').hidden=!gt7;
+  if(!gt7||!catalogo||sujo)return;
+  const carros=Object.entries(dados.carros).filter(([i])=>+i<1e6).sort((x,y)=>x[1].localeCompare(y[1]));
+  opcoes($('pcarro'),carros,$('pcarro').value||volta(a)?.carro||dados.voltas[0]?.carro);
+  $('fpreparo').hidden=!carros.length;
+  escolherPreparo();
+}
+function escolherPreparo(ident){
+  const l=dados.preparos.filter(p=>p.carro==$('pcarro').value),uso=l.find(p=>p.em_uso);
+  opcoes($('ppreparo'),[...l.map(p=>[p.id,p.nome+(p.em_uso?' (em uso)':'')]),['','Novo conjunto']],ident??uso?.id??l[0]?.id??'');
+  preencher(l.find(p=>p.id==$('ppreparo').value));
+}
+function preencher(p){
+  sujo=false;
+  $('pnome').value=p?.nome||'';
+  for(const e of $('pecas').querySelectorAll('[data-peca]')){
+    const v=p?.dados[e.dataset.peca]||'';
+    if(v&&e.tagName==='SELECT'&&![...e.options].some(o=>o.value===v))e.add(el('option',{value:v,textContent:v}));
+    e.value=v}
+  $('papagar').hidden=$('pusar').hidden=!p;
+  $('pusar').textContent=p?.em_uso?'Parar de usar':'Usar este';
+  const uso=dados.preparos.find(q=>q.carro==$('pcarro').value&&q.em_uso);
+  $('puso').textContent=uso?`As próximas voltas com este carro ficam marcadas com ${uso.nome}.`:'Nenhum conjunto em uso neste carro. O jogo não informa as peças: escreva aqui as que você instalou.';
+}
+async function carregarCatalogo(){
+  catalogo=await api('catalogo');
+  $('pecas').replaceChildren(...catalogo.pecas.flatMap(([grupo,pecas])=>[el('h3',{textContent:grupo}),el('div',{className:'pecas'},...pecas.map(([codigo,nome,uso])=>
+    el('label',{},nome,Array.isArray(uso)?el('select',{'data-peca':codigo},el('option',{value:'',textContent:'–'}),...uso.map(o=>el('option',{value:o,textContent:o}))):el('input',{'data-peca':codigo,placeholder:uso,maxLength:codigo==='outras'?200:60,autocomplete:'off'}))))]));
+}
+function pedirNome(titulo,valor,lista){
+  const d=$('dnome'),i=$('inome');
+  d.querySelector('h2').textContent=titulo;i.setAttribute('list',lista);i.value='';i.placeholder=valor;d.returnValue='';
+  d.showModal();i.focus();
+  return new Promise(ok=>{d.onclose=()=>ok(d.returnValue==='ok'?i.value.trim():'')});
+}
 async function recarregar(seguir){
+  if(!catalogo)await carregarCatalogo();
   dados=await api('voltas');
   const ha=dados.voltas.length>0;
   $('vazio').hidden=ha||pelaTela;$('analise').hidden=!ha||pelaTela;$('anotar').hidden=!pelaTela;
   for(const q of document.querySelectorAll('[data-so]'))q.hidden=q.dataset.so!==jogo;
   document.querySelector('.filtros').hidden=pelaTela;$('lista').hidden=pelaTela;
   $('lidas').hidden=!pelaTela||!dados.lidas.length;
+  garagem();
   if(pelaTela){
     const l=dados.lidas,melhor=v=>Math.min(...l.filter(o=>o.pista===v.pista&&o.carro===v.carro&&(!o.piloto||v.piloto)).map(o=>o.tempo_ms));
     for(const k of ['pista','carro']){
-      $(k+'s').replaceChildren(...[...new Set(l.map(v=>v[k]).filter(Boolean))].map(value=>el('option',{value})));
+      $(k+'s').replaceChildren(...[...new Set([...l.map(v=>v[k]),...dados.extras.filter(x=>x.tipo===k).map(x=>x.nome)].filter(Boolean))].map(value=>el('option',{value})));
       if(!$('a'+k).value)$('a'+k).value=l[0]?.[k]||''}
     $('lidas').querySelector('tbody').replaceChildren(...l.map(v=>el('tr',{},el('td',{},v.pista||'–',...v.piloto?[el('small',{className:'quem',textContent:' · '+v.piloto})]:[]),el('td',{textContent:v.carro||'–'}),el('td',{textContent:quando(v.quando)}),
       el('td',{className:'n'},el('b',{textContent:tempo(v.tempo_ms)})),el('td',{className:'n',textContent:v.tempo_ms===melhor(v)?'melhor':sinal((v.tempo_ms-melhor(v))/1000,3)}),
@@ -274,7 +345,7 @@ function listar(){
   if($('ordem').value==='rapidas')g.sort((x,y)=>x.tempo_ms-y.tempo_ms);
   $('lista').querySelector('tbody').replaceChildren(...g.slice(0,500).map(v=>{
     const tr=el('tr',{className:v.id===a?'ea':''},
-      el('td',{},v.piloto?el('span',{className:'quem',textContent:v.piloto}):`Volta ${v.numero}${v.largada?' (largada)':''}${v.valida?'':' (inválida)'}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')})),
+      el('td',{},v.piloto?el('span',{className:'quem',textContent:v.piloto}):`Volta ${v.numero}${v.largada?' (largada)':''}${v.valida?'':' (inválida)'}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')+(preparo(v)?' · '+preparo(v):'')})),
       el('td',{className:'n'},el('button',{className:'t',textContent:tempo(v.tempo_ms),ariaLabel:`Analisar volta de ${tempo(v.tempo_ms)}`})),
       el('td',{className:'n',textContent:v===m?'melhor':sinal((v.tempo_ms-m.tempo_ms)/1000,3)}),
       el('td',{},el('button',{className:'marca',textContent:'Referência',ariaPressed:String(v.id===b),onclick:tentar(async e=>{e.stopPropagation();b=v.id;fixa=true;await escolher()})})));
@@ -284,7 +355,7 @@ function listar(){
 function mostrar(){
   const va=volta(a),vb=volta(b),d=(va.tempo_ms-vb.tempo_ms)/1000;
   $('analise').hidden=false;
-  const desc=v=>`${dados.carros[v.carro]}, ${quando(v.quando)}, máxima ${num(v.vmax)} km/h`;
+  const desc=v=>`${dados.carros[v.carro]}${preparo(v)?' ('+preparo(v)+')':''}, ${quando(v.quando)}, máxima ${num(v.vmax)} km/h`;
   embaralhar($('ta'),tempo(va.tempo_ms));$('da').textContent=(va.piloto||'Sua volta')+' · '+desc(va);
   embaralhar($('tb'),tempo(vb.tempo_ms));$('db').textContent='Referência'+(vb.piloto?': '+vb.piloto:'')+' · '+desc(vb);
   embaralhar($('dif'),a===b?'':sinal(d,3)+' s');
@@ -409,8 +480,9 @@ async function vigiar(){
     const e=await api('estado'),v=e.vivo;
     if(jogo!==e.jogo){
       if(jogo)for(const i of ['apista','acarro','atempo','apiloto'])$(i).value='';
-      jogo=e.jogo;pelaTela=jogo==='acc'||jogo==='ac';novas=null;a=b=null;
+      jogo=e.jogo;pelaTela=jogo==='acc'||jogo==='ac';novas=null;a=b=null;sujo=false;
       for(const q of document.querySelectorAll('[data-jogo]'))q.ariaSelected=String(q.dataset.jogo===jogo)}
+    $('olho').checked=e.le_tela;$('olho').disabled=e.remoto;$('lolho').hidden=e.simular||jogo==='f1';
     chave(e.busca);$('meuip').textContent=e.meu_ip||'deste computador';
     $('vivo').className=e.recebendo?'sim':'';
     $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${v.vel} km/h`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5');
@@ -445,6 +517,25 @@ $('manual').onchange=tentar(async()=>{const v=volta(a);if(v){await api('manual',
 $('vozaqui').onchange=()=>{if($('vozaqui').checked)falarAqui([{texto:'Rádio ligado.'}]);else speechSynthesis.cancel()};
 $('bcelular').onclick=tentar(()=>api('celular',{ligar:true}));
 $('fcelular').onclick=tentar(async()=>{if(confirm('Desligar? O endereço atual deixa de funcionar.'))await api('celular',{ligar:false})});
+for(const t of ['pista','carro'])$('f'+t).onsubmit=tentar(async()=>{
+  const r=await api('adicionar',{tipo:t,nome:$('n'+t).value});$('n'+t).value='';
+  await recarregar();if(r.carro!=null&&!sujo){$('pcarro').value=r.carro;escolherPreparo()}});
+$('fpreparo').oninput=e=>{if(e.target.id==='pnome'||e.target.dataset.peca)sujo=true};
+const largar=()=>!sujo||confirm('Descartar o que você mudou nas modificações?');
+let antes={};
+for(const i of ['pcarro','ppreparo']){$(i).onfocus=()=>antes[i]=$(i).value;
+  $(i).onchange=()=>{if(!largar()){$(i).value=antes[i];return}antes[i]=$(i).value;escolherPreparo(i==='ppreparo'?$(i).value:undefined)}}
+$('fpreparo').onsubmit=tentar(async()=>{
+  const d={};for(const e of $('pecas').querySelectorAll('[data-peca]'))if(e.value.trim())d[e.dataset.peca]=e.value.trim();
+  await api('preparo',{id:+$('ppreparo').value||0,carro:+$('pcarro').value,nome:$('pnome').value,dados:d});sujo=false;await recarregar()});
+$('pusar').onclick=tentar(async()=>{const p=dados.preparos.find(p=>p.id==$('ppreparo').value);if(!p||!largar())return;
+  await api('usar-preparo',{carro:p.carro,id:p.em_uso?0:p.id});sujo=false;await recarregar()});
+$('papagar').onclick=tentar(async()=>{const p=dados.preparos.find(p=>p.id==$('ppreparo').value);
+  if(p&&confirm(`Apagar ${p.nome}? As voltas ficam, mas perdem esta marca.`)){await api('apagar-preparo',{id:p.id});sujo=false;await recarregar()}});
+$('olho').onchange=tentar(async()=>{
+  const l=$('olho').checked;
+  if(l&&!confirm('Ligar a leitura da tela? É pago por uso: até 450 leituras por hora. As fotos da tela vão para a Anthropic e não ficam no seu disco.')){$('olho').checked=false;return}
+  try{await api('olho',{ligar:l})}catch(x){$('olho').checked=!l;throw x}});
 $('voz').onchange=tentar(()=>api('radio',{voz:$('voz').checked}));
 $('aovivo').onchange=tentar(()=>api('radio',{ao_vivo:$('aovivo').checked}));
 $('duracao').onchange=tentar(()=>api('radio',{duracao:+$('duracao').value}));
@@ -455,8 +546,8 @@ for(const q of document.querySelectorAll('[data-nomear]'))q.onclick=tentar(async
   const t=q.dataset.nomear;let id=$(t).value;
   if(id==='todos')id=volta(a)?.carro;
   if(!id)return;
-  const n=prompt(t==='pista'?'Nome da pista:':'Nome do carro:',dados[t+'s'][id]);
-  if(n!=null&&n.trim()){await api('nomear',{tipo:t,id:+id,nome:n});await recarregar()}});
+  const n=await pedirNome(t==='pista'?'Nome da pista':'Nome do carro',dados[t+'s'][id],'cat'+t+'s');
+  if(n){await api('nomear',{tipo:t,id:+id,nome:n});await recarregar()}});
 $('apagar').onclick=tentar(async()=>{const v=volta(a);if(v&&confirm(`Apagar a volta de ${tempo(v.tempo_ms)}? Não dá para desfazer.`)){await api('apagar',{id:a});await recarregar()}});
 $('tela').onclick=tentar(()=>api('tela',{}));
 $('encerrar').onclick=tentar(async()=>{if(confirm('Encerrar o TeleMatos? As próximas voltas não serão gravadas.'))await api('encerrar',{})});
