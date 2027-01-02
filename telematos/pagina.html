@@ -113,7 +113,7 @@ details>summary{cursor:pointer;font-weight:600}
     <nav aria-label="Seções"><a href="#/inicio">Início</a><a href="#/voltas">Voltas</a><a href="#/analise">Análise</a><a href="#/treino">Recomendações</a><a href="#/recordes">Recordes</a><a href="#/sessoes">Sessões</a><a href="#/aovivo">Ao vivo</a><a href="#/garagem">Garagem</a><a href="#/ajustes">Ajustes</a></nav>
     <button id="tela" hidden>Ver tela do PS5</button></div>
   <div class="sub"><div id="jogos" role="tablist" aria-label="Jogo"><button role="tab" data-jogo="gt7">Gran Turismo 7</button><button role="tab" data-jogo="f1">F1</button><button role="tab" data-jogo="acc">Assetto Corsa Competizione</button><button role="tab" data-jogo="ac">Assetto Corsa</button></div>
-    <div id="vivo" role="status"><i></i><span>Abrindo…</span></div></div>
+    <div id="vivo" role="status"><i></i><span>Abrindo…</span></div><button id="pausa" hidden>Parar ao vivo</button></div>
   <p id="erro" role="alert"></p>
 </header>
 <main>
@@ -633,7 +633,7 @@ function mostrarVivo(v){
   $('vtit').textContent=e?[v.nome_pista,v.nome_carro].filter(Boolean).join(' · '):'Ao vivo';
   if(!v.pista){vpista=0;vtraco=null}else if(v.tracado){vpista=v.pista;vtraco=v.tracado}
   const m=$('vmapa'),pts=cs.length?cs:e?[{...e,eu:true,pos:e.posicao||''}]:[];
-  m.style.display=vtraco?'':'none';$('vsem').textContent=!e?'Esperando o jogo enviar dados. Entre na pista.':vtraco?'':'O mapa aparece depois da sua primeira volta completa nesta pista.';
+  m.style.display=vtraco?'':'none';$('vsem').textContent=pausado?'Ao vivo parado. Clique em Voltar ao vivo, no alto da página, para continuar.':!e?'Esperando o jogo enviar dados. Entre na pista.':vtraco?'':'O mapa aparece depois da sua primeira volta completa nesta pista.';
   if(vtraco){const b=limites(vtraco),t=Math.max(b[2],b[3]);m.setAttribute('viewBox',b.join(' '));m.replaceChildren(sv('path',{d:caminho(vtraco)+'Z',fill:'none',stroke:'var(--suave)','stroke-width':t*.02,'stroke-linejoin':'round'}),chegada(vtraco,t),
     ...[...pts].sort((x,y)=>!!x.eu-!!y.eu).flatMap(p=>bola(p.x,p.z,t*.024,p)))}
   const q=(r,t)=>el('div',{},el('span',{className:'rot',textContent:r}),el('b',{textContent:t}));
@@ -739,7 +739,7 @@ function escolherAlvo(pista,carro){
   return recomendar();
 }
 const comoFreia=f=>{const t=[f.forca[0].toUpperCase()+f.forca.slice(1)];if(f.reto!=null)t.push(f.reto?'em linha reta':'já virando');if(f.arrasta)t.push('aliviando até o ápice');return t.join(', ')};
-let pedidoRec=0,gravando=false,mostrado;
+let pedidoRec=0,gravando=false,pausado=false,mostrado;
 async function recomendar(){
   quais();
   const t=alvo(),n=++pedidoRec,ok=t.pista&&t.carro;
@@ -783,13 +783,14 @@ async function vigiar(){
       for(const f of arrumar)f();
       mostrarVista()}
     $('olho').checked=e.le_tela;$('olho').disabled=e.remoto;$('lolho').hidden=e.simular||jogo==='f1';
+    pausado=e.pausado;$('pausa').hidden=false;$('pausa').textContent=pausado?'Voltar ao vivo':'Parar ao vivo';
     gravando=e.gravando;$('brecorde').disabled=e.simular;$('brecorde').textContent=gravando&&!e.recorde?'Parar de gravar':gravando?'Voltar a gravar as minhas voltas':'Gravar recorde';
     const sr=gravando&&!e.recorde?(e.recebendo?'Gravando o replay. Deixe a volta ir até o fim.':'Pronto. Passe o replay no PS5.'):e.recorde?.erro||(e.recorde?e.recorde.texto+(gravando?' Saia do replay antes de dirigir.':''):e.simular?'Na demonstração não há PS5.':'');
     if($('srecorde').textContent!==sr)$('srecorde').textContent=sr;
     if(e.recorde?.id&&e.recorde.id!==mostrado){const primeira=mostrado===undefined;mostrado=e.recorde.id;if(!primeira||e.gravando){rde=a;rp=e.recorde.pista;rc=e.recorde.carro}}else if(mostrado===undefined)mostrado=null;
     chave(e.busca);$('meuip').textContent=e.meu_ip||'deste computador';
     $('vivo').className=e.recebendo?'sim':'';
-    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(e.gravando?'Assistindo ao replay':v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${num(vel(v.vel))} ${un().vel}`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5 em Ajustes');
+    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(pausado?'Ao vivo parado: nenhuma volta é gravada':v?(e.gravando?'Assistindo ao replay':v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${num(vel(v.vel))} ${un().vel}`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5 em Ajustes');
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
     $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
     radio(e.radio);
@@ -820,6 +821,7 @@ $('rpista').onchange=tentar(()=>escolherAlvo($('rpista').value,alvo().carro));
 $('rcarro').onchange=tentar(()=>escolherAlvo(alvo().pista,$('rcarro').value));
 $('frecorde').onsubmit=tentar(()=>api('recorde',{ligar:!gravando,piloto:$('nrecorde').value}));
 $('manual').onchange=tentar(async()=>{if(rc!=null){await api('manual',{id:+rc,manual:$('manual').checked});dados.manuais=(await api('voltas')).manuais;await recomendar()}});
+$('pausa').onclick=tentar(()=>api('pausa',{pausar:!pausado}));
 $('selfrear').onchange=tentar(()=>api('radio',{frear:$('selfrear').value}));
 $('qual').onchange=tentar(async()=>{const nome=$('qual').value;$('qual').blur();if(nome)await api('voz',{nome})});
 $('ouvir').onclick=tentar(()=>api('ouvir',{}));

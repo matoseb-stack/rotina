@@ -278,6 +278,7 @@ class Receptor(threading.Thread):
         self.erro = None
         self.atual = None
         self.recebido_em = 0.0
+        self.pausado = False     # não pede nem aceita telemetria
         self.formato = 0         # qual de FORMATOS está sendo pedido
         self.parar = threading.Event()
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -289,14 +290,15 @@ class Receptor(threading.Thread):
             raise
 
     def recebendo(self):
-        return time.monotonic() - self.recebido_em < 3
+        return not self.pausado and time.monotonic() - self.recebido_em < 3
 
     def run(self):
         proximo = 0.0
         ip, pedidos = None, 0    # pedidos sem resposta neste formato
         while not self.parar.is_set():
-            if ip != self.ip:
-                ip, proximo = self.ip, 0.0
+            alvo = None if self.pausado else self.ip
+            if ip != alvo:
+                ip, proximo = alvo, 0.0
                 self.formato = pedidos = 0
                 self.separador.descartar()
             agora = time.monotonic()

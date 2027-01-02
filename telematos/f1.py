@@ -270,6 +270,7 @@ class ReceptorF1(threading.Thread):
     def __init__(self, separador, ao_placar, porta=PORTA, ao_rival=None):
         super().__init__(daemon=True)
         self.atual, self.recebido_em, self.erro = None, 0.0, None
+        self.pausado, self.descartar = False, separador.descartar
         self.parar = threading.Event()
         self.tradutor = TradutorF1(separador.receber, ao_placar, separador.descartar, ao_rival)
         self.sock = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
@@ -281,13 +282,16 @@ class ReceptorF1(threading.Thread):
             self.parar.set()
 
     def recebendo(self):
-        return time.monotonic() - self.recebido_em < 3
+        return not self.pausado and time.monotonic() - self.recebido_em < 3
 
     def run(self):
         while not self.parar.is_set():
             try:
                 dados = self.sock.recv(4096)
             except OSError:  # inclui o tempo esgotado
+                continue
+            if self.pausado:
+                self.descartar()
                 continue
             if len(dados) >= 2 and 2018 <= (formato := int.from_bytes(dados[:2], "little")) < 2100:
                 self.erro = None if formato in FORMATOS else (

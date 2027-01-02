@@ -1,6 +1,8 @@
 """Pistas pelo formato, recordes dos replays e tipo de freada. Rode com: python3 -m unittest -v teste_pistas"""
 import os
+import socket
 import tempfile
+import time
 import unittest
 
 import analise
@@ -10,7 +12,7 @@ import telematos
 from banco import Banco
 from guia import Guia
 from recorde import Recordista
-from simulador import Piloto
+from simulador import Piloto, cifrar
 from telemetria import QUADROS, ler
 
 
@@ -139,6 +141,47 @@ class Recorde(unittest.TestCase):
             app.fechar()
             app.gt7.parar.set()
             app.f1.parar.set()
+
+
+class Pausa(unittest.TestCase):
+    def test_para_de_pedir_e_de_ouvir_o_ps5(self):
+        ps5 = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        ps5.bind(("127.0.0.1", 0))
+        ps5.settimeout(3)
+        app = telematos.App(Banco(":memory:"), mudo=True, porta_f1=0, porta_ps5=ps5.getsockname()[1], porta_local=0)
+        try:
+            app.gt7.ip = "127.0.0.1"
+            quem = ps5.recvfrom(99)[1]
+            d = next(Piloto().volta(1))
+            ps5.sendto(cifrar(bytes(d)), quem)
+            self.espera(app.gt7.recebendo)
+            app.definir_pausa(True)
+            self.assertTrue(app.estado()["pausado"])
+            self.assertFalse(app.estado()["recebendo"])
+            self.assertFalse(app.correndo())
+            time.sleep(0.7)
+            ps5.setblocking(False)
+            with self.assertRaises(BlockingIOError):
+                while True:
+                    ps5.recv(99)
+            time.sleep(1.3)
+            self.assertRaises(BlockingIOError, ps5.recv, 99)      # nenhum pedido novo
+            ps5.settimeout(3)
+            app.definir_pausa(False)
+            ps5.recv(99)
+            ps5.sendto(cifrar(bytes(d)), quem)
+            self.espera(app.gt7.recebendo)
+        finally:
+            app.fechar()
+            app.gt7.parar.set()
+            app.f1.parar.set()
+            ps5.close()
+
+    def espera(self, pronto):
+        fim = time.time() + 3
+        while not pronto() and time.time() < fim:
+            time.sleep(0.02)
+        self.assertTrue(pronto())
 
 
 class TipoDeFreada(unittest.TestCase):

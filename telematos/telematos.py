@@ -119,10 +119,10 @@ class Simulado(threading.Thread):
         super().__init__(daemon=True)
         self.ao_rival = ao_rival
         self.separador, self.engenheiro, self.atual = separador, engenheiro, None
-        self.pronto = False
+        self.pronto = self.pausado = False
 
     def recebendo(self):
-        return self.atual is not None
+        return not self.pausado and self.atual is not None
 
     def run(self):
         outro = Separador(lambda v: self.ao_rival({**v, "piloto": "Rival de mentira"}))
@@ -142,6 +142,8 @@ class Simulado(threading.Thread):
         while True:
             n += 1
             for d in piloto.volta(n):
+                while self.pausado:
+                    time.sleep(0.2)
                 self.atual = ler(d)
                 self.engenheiro.receber(self.atual)
                 self.separador.receber(self.atual)
@@ -386,6 +388,7 @@ class App:
             raise ValueError("na demonstração não há PS5")
         r = self.ponte.recordista
         if ligar and not r:
+            self.definir_pausa(False)
             piloto = str(piloto or "").strip()[:40] or "Recorde do GT7"
             self.recorde = None
             self.ponte.descartar()
@@ -441,6 +444,8 @@ class App:
 
     def correndo(self):
         """Se vale a pena ler a tela agora."""
+        if self.pausado:
+            return False
         if self.fonte is self.f1:    # o F1 já informa tudo
             return False
         if self.jogo in PELA_TELA:
@@ -491,7 +496,7 @@ class App:
             aviso = f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5, então o engenheiro não fala nele."
         return {"versao": VERSAO, "ip": self.gt7.ip, "le_tela": self.olho is not None, "falta_para_ver": self.falta_para_ver(), "jogo": self.jogo,
                 "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
-                "gravando": bool(self.ponte and self.ponte.recordista), "recorde": self.recorde,
+                "pausado": self.pausado, "gravando": bool(self.ponte and self.ponte.recordista), "recorde": self.recorde,
                 "celular": self.endereco_celular(), "remoto": False,
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
@@ -557,6 +562,20 @@ class App:
             raise ValueError("endereço inválido: use algo como 192.168.0.50")
         self.banco.definir_ajuste("ip", ip)
         self.gt7.ip = ip
+
+    @property
+    def pausado(self):
+        return self.gt7.pausado
+
+    def definir_pausa(self, pausar):
+        """Para ou retoma o ao vivo: telemetria, gravação de voltas, engenheiro e leitura da tela.
+
+        Não fica salvo: o programa sempre abre ao vivo, para você não perder voltas sem perceber."""
+        if pausar and self.ponte and self.ponte.recordista:
+            self.definir_recorde(False)
+        for fonte in (self.gt7, self.f1):
+            if fonte:
+                fonte.pausado = pausar
 
     def definir_radio(self, d):
         duracao = int(d.get("duracao", self.engenheiro.duracao_min) or 0)
@@ -745,6 +764,8 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/apagar-preparo":
             if not app.banco.apagar_preparo(int(d.get("id", 0))):
                 raise LookupError("modificações não encontradas")
+        elif caminho == "/api/pausa":
+            app.definir_pausa(bool(d.get("pausar")))
         elif caminho == "/api/recorde":
             app.definir_recorde(bool(d.get("ligar")), d.get("piloto"))
         elif caminho == "/api/olho":

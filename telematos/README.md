@@ -76,6 +76,9 @@ Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do P
 | Garagem | pistas, carros e modificações |
 | Ajustes | IP do PS5, engenheiro, celular, tema e unidades |
 
+**Parar ao vivo**, no alto da página, para tudo de uma vez: gravação de voltas, engenheiro e leitura da tela. Clique em
+**Voltar ao vivo** para continuar. A volta em andamento não é salva, e o programa sempre abre ao vivo.
+
 Na Análise, arraste sobre um gráfico para aproximar e clique duas vezes para voltar. **Anotar na pista** guarda um
 lembrete num ponto do traçado. Os três setores são partes iguais da pista, e a faixa cinza do mapa é só um guia: os jogos
 não informam os setores oficiais nem as bordas.
