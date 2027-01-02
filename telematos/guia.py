@@ -5,6 +5,7 @@ ANTES = 5.0      # segundos antes da freada em que a dica é dita
 TARDE = 2.5      # com menos que isto não dá tempo de ouvir
 CEDO = 3.5       # segundos: com menos que isto não dá para dizer o ponto de freada inteiro
 NA_HORA = 0.5    # segundos antes do ponto em que sai o "Freia!": o tempo de ouvir e mexer o pé
+AJUSTE = 0.35    # quanto o ponto de freada pode mudar quando você chega mais rápido ou mais devagar
 SEGUIDOS = 6     # pacotes seguidos (um décimo de segundo) com a roda travada ou patinando para valer
 MARCHAS = "primeira segunda terceira quarta quinta sexta sétima oitava".split()
 LONGE = 60       # metros: diferença maior ao soltar o freio é outra forma de fazer a curva, não trail braking
@@ -192,12 +193,28 @@ class Guia:
             alvo = self.alvos.get(k)
             if not alvo or k in self.avisadas:
                 continue
-            falta = (alvo["s"] - self.s) / max(p.vel, 5)
+            falta = (alvo["s"] - self._a_mais(k, alvo, p) - self.s) / max(p.vel, 5)
             if falta <= NA_HORA and p.vel * 3.6 > alvo.get("vmin", 0) + 5:    # mais devagar que isso, nem precisa
                 self.avisadas.add(k)
                 # Já freando ou já passou: cala.
                 return alvo.get("forca", "forte") if falta > -0.2 and p.freio <= 10 else None
         return None
+
+    def _a_mais(self, k, alvo, p):
+        """Metros a mais de freada que a velocidade de agora pede, contra a da volta de referência neste ponto.
+
+        A distância para frear cresce com o quadrado da velocidade: outro carro, mais potência ou um vácuo mudam o ponto."""
+        r, chegava, minima = self.ref, alvo.get("vel", 0) / 3.6, alvo.get("vmin", 0) / 3.6
+        antes = self.ref["curvas"][k]["apice"] - alvo["s"]
+        a, b = max(0, self.s - PASSO), min(r["s"][-1], self.s + PASSO)
+        t = self._t(b) - self._t(a)
+        if antes <= 0 or chegava <= minima or t <= 0:
+            return 0
+        dif = p.vel - (b - a) / t
+        if abs(dif) < 2:             # até 7 km/h é o normal de uma volta para outra
+            return 0
+        muda = ((chegava + dif) ** 2 - minima ** 2) / (chegava ** 2 - minima ** 2) - 1
+        return antes * max(-AJUSTE, min(AJUSTE, muda))
 
     def _rodas(self, p):
         d = p.mais and p.mais.deslize

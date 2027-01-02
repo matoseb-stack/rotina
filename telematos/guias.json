@@ -1,0 +1,630 @@
+{
+ "sites": {
+  "wiki": "Gran Turismo Wiki",
+  "srn": "Sim Racing News",
+  "d61": "Driver61 (pista real)"
+ },
+ "iguais": {
+  "Spa 24h Layout": "Circuit de Spa-Francorchamps"
+ },
+ "pistas": {
+  "Circuit de Spa-Francorchamps": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Circuit_de_Spa-Francorchamps"
+    ],
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar"
+    ],
+    [
+     "d61",
+     "https://driver61.com/circuit-guide/spa/"
+    ]
+   ],
+   "itens": [
+    [
+     "La Source",
+     "na placa de 100 m",
+     0
+    ],
+    [
+     "Les Combes",
+     "na placa de 100 m, junto ao começo da zebra",
+     0
+    ],
+    [
+     "Malmedy",
+     "no começo da zebra da esquerda",
+     0
+    ],
+    [
+     "Bruxelles",
+     "há placas de 150 e 100 m na grade da esquerda; freie forte e em descida",
+     2
+    ],
+    [
+     "Fagnes",
+     "no fim da barreira ou no começo da zebra da entrada, conforme o carro",
+     2
+    ],
+    [
+     "Stavelot (Campus)",
+     "na parte amarela e vermelha do muro de pneus, ou no começo da zebra se o carro freia bem",
+     2
+    ],
+    [
+     "Chicane final (Bus Stop)",
+     "entre as placas de 150 e 100 m",
+     0
+    ],
+    [
+     "Chicane final (Bus Stop)",
+     "logo depois da placa de 150 m, em linha reta",
+     1
+    ]
+   ]
+  },
+  "Suzuka Circuit": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Suzuka_Circuit"
+    ],
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-dybpk"
+    ]
+   ],
+   "itens": [
+    [
+     "Hairpin",
+     "assim que o carro endireitar depois da curva anterior",
+     1
+    ],
+    [
+     "Spoon, entrada",
+     "na estradinha à direita",
+     0
+    ],
+    [
+     "Spoon, segunda parte",
+     "onde acaba a zebra de fora",
+     0
+    ],
+    [
+     "Casio Triangle",
+     "um pouco antes da placa de 100 m; chegando muito rápido, já na de 150 m",
+     0
+    ],
+    [
+     "Casio Triangle",
+     "entre as placas de 150 e 100 m",
+     1
+    ]
+   ]
+  },
+  "Autodromo Nazionale Monza": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Autodromo_Nazionale_Monza"
+    ]
+   ],
+   "itens": [
+    [
+     "Variante del Rettifilo",
+     "na placa de 150 m, com a linha branca no chão logo antes",
+     0
+    ],
+    [
+     "Variante della Roggia",
+     "na placa de 150 m, junto à estradinha da direita",
+     0
+    ],
+    [
+     "Lesmo 1",
+     "na placa de 50 m",
+     0
+    ],
+    [
+     "Lesmo 2",
+     "um pouco antes da placa de 50 m",
+     0
+    ],
+    [
+     "Variante Ascari",
+     "no portão perto da placa de 150 m",
+     0
+    ],
+    [
+     "Parabolica",
+     "na placa de 100 m",
+     0
+    ]
+   ]
+  },
+  "Mount Panorama Motor Racing Circuit": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Mount_Panorama"
+    ]
+   ],
+   "itens": [
+    [
+     "Hell Corner",
+     "no poste de luz da direita",
+     0
+    ],
+    [
+     "Griffins Bend",
+     "na estradinha da esquerda",
+     0
+    ],
+    [
+     "Brock's Skyline",
+     "antes do portão",
+     0
+    ],
+    [
+     "Murray's Corner",
+     "na faixa zebrada onde a entrada do box se separa",
+     0
+    ]
+   ]
+  },
+  "Autodromo de Interlagos": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Aut%C3%B3dromo_de_Interlagos"
+    ],
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-7k6gn"
+    ]
+   ],
+   "itens": [
+    [
+     "S do Senna",
+     "um pouco antes da placa de 50 m, virando tarde, depois da sombra da ponte",
+     1
+    ],
+    [
+     "S do Senna",
+     "use as placas de distância da direita",
+     0
+    ],
+    [
+     "Descida do Lago",
+     "no posto de fiscais da direita",
+     0
+    ]
+   ]
+  },
+  "Circuit de Barcelona-Catalunya Grand Prix Layout": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Circuit_de_Barcelona-Catalunya_Grand_Prix"
+    ],
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-k3t85"
+    ]
+   ],
+   "itens": [
+    [
+     "Curva 1",
+     "entre as placas 2 e 1, no topo da subida",
+     1
+    ],
+    [
+     "Curva 1",
+     "no sinal da esquerda",
+     0
+    ],
+    [
+     "Curva 4",
+     "na terceira linha branca da esquerda",
+     0
+    ],
+    [
+     "Curva 7",
+     "logo ao sair da curva 6",
+     0
+    ],
+    [
+     "Curva 10",
+     "entre as placas de 150 e 100 m",
+     0
+    ]
+   ]
+  },
+  "WeatherTech Raceway Laguna Seca": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/WeatherTech_Raceway_Laguna_Seca"
+    ]
+   ],
+   "itens": [
+    [
+     "Andretti Hairpin (curva 2)",
+     "na placa 4, à direita, com o carro reto, porque é descida",
+     0
+    ],
+    [
+     "Corkscrew",
+     "depois do topo, na linha branca logo após a zebra da esquerda",
+     0
+    ]
+   ]
+  },
+  "Trial Mountain Circuit": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Trial_Mountain_Circuit"
+    ],
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-94a2z"
+    ]
+   ],
+   "itens": [
+    [
+     "Primeira curva",
+     "na tenda amarela da esquerda, com um toque leve no freio",
+     1
+    ],
+    [
+     "Entrada do túnel",
+     "quando o carro estiver todo na sombra do túnel",
+     1
+    ],
+    [
+     "Chicane da reta de trás",
+     "na placa amarela",
+     1
+    ]
+   ]
+  },
+  "Deep Forest Raceway": {
+   "fontes": [
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-5wydb"
+    ]
+   ],
+   "itens": [
+    [
+     "Primeira curva",
+     "um pouco antes da placa de 100 m",
+     0
+    ],
+    [
+     "Chegada à ponte",
+     "no fiscal entre as placas de 150 e 100 m",
+     0
+    ],
+    [
+     "Hairpin",
+     "na sombra da cobertura",
+     0
+    ]
+   ]
+  },
+  "Red Bull Ring": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Red_Bull_Ring"
+    ]
+   ],
+   "itens": [
+    [
+     "OMV",
+     "na placa de 100 m; a entrada é cega",
+     0
+    ],
+    [
+     "AMS",
+     "um pouco antes da placa de 100 m",
+     0
+    ],
+    [
+     "Pirelli",
+     "um pouco antes da placa de 50 m",
+     0
+    ],
+    [
+     "Jochen Rindt",
+     "um toque leve antes da placa de 50 m",
+     0
+    ],
+    [
+     "Curva 7",
+     "onde acaba a zebra",
+     0
+    ]
+   ]
+  },
+  "Nurburgring GP": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/N%C3%BCrburgring_GP"
+    ]
+   ],
+   "itens": [
+    [
+     "Curva 2",
+     "na linha branca da saída do box",
+     0
+    ],
+    [
+     "Curva 7",
+     "na bifurcação da direita",
+     0
+    ],
+    [
+     "Curva 9",
+     "na zebra cinza da esquerda",
+     0
+    ],
+    [
+     "Chicane depois da curva 14",
+     "na estradinha da direita, junto à canaleta",
+     0
+    ]
+   ]
+  },
+  "Brands Hatch Grand Prix Circuit": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Brands_Hatch_GP"
+    ],
+    [
+     "d61",
+     "https://driver61.com/circuit-guide/brands-hatch-indy/"
+    ]
+   ],
+   "itens": [
+    [
+     "Paddock Hill",
+     "perto do topo, com o carro reto; há uma placa de três faixas à esquerda e o fim do muro do box à direita",
+     1
+    ],
+    [
+     "Druids",
+     "na ponte de pedestres",
+     0
+    ],
+    [
+     "Hawthorn",
+     "na abertura da barreira de fora",
+     0
+    ]
+   ]
+  },
+  "Brands Hatch Indy Circuit": {
+   "fontes": [
+    [
+     "d61",
+     "https://driver61.com/circuit-guide/brands-hatch-indy/"
+    ]
+   ],
+   "itens": [
+    [
+     "Paddock Hill",
+     "perto do topo, com o carro reto; há uma placa de três faixas à esquerda e o fim do muro do box à direita",
+     0
+    ],
+    [
+     "Druids",
+     "entre o posto de fiscais, à esquerda, e a ponte",
+     0
+    ]
+   ]
+  },
+  "Dragon Trail - Seaside": {
+   "fontes": [
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-3a64y"
+    ]
+   ],
+   "itens": [
+    [
+     "Primeira freada forte",
+     "no começo da zebra preta e branca da direita, logo antes da placa de 100 m",
+     0
+    ],
+    [
+     "Depois da chicane da morte",
+     "na placa de 100 m",
+     0
+    ]
+   ]
+  },
+  "Dragon Trail - Gardens": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Dragon_Trail_-_Gardens"
+    ]
+   ],
+   "itens": [
+    [
+     "S de abertura",
+     "na placa de 100 m",
+     0
+    ],
+    [
+     "Curva 6",
+     "na placa de 150 m",
+     0
+    ]
+   ]
+  },
+  "Tsukuba Circuit": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Tsukuba_Circuit"
+    ]
+   ],
+   "itens": [
+    [
+     "Primeira curva",
+     "na estradinha da esquerda",
+     0
+    ],
+    [
+     "Última curva",
+     "na placa da esquerda",
+     0
+    ]
+   ]
+  },
+  "24 Heures du Mans Racing Circuit": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Circuit_de_la_Sarthe"
+    ]
+   ],
+   "itens": [
+    [
+     "Chicane La Florandière",
+     "na placa azul de 100 m",
+     0
+    ]
+   ]
+  },
+  "Watkins Glen Long Course": {
+   "fontes": [
+    [
+     "srn",
+     "https://www.simracenews.com/gran-turismo-7-track-guides/project-one-h346n-6pbar-b9e85"
+    ]
+   ],
+   "itens": [
+    [
+     "Primeira freada forte",
+     "na placa de 200 m",
+     0
+    ]
+   ]
+  },
+  "Autodrome Lago Maggiore - Full Course": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Autodrome_Lago_Maggiore_-_Full_Course"
+    ]
+   ],
+   "itens": [
+    [
+     "Curva 1",
+     "na placa de 100 m; chegando muito rápido, na de 150 m",
+     0
+    ],
+    [
+     "Curva 5",
+     "na zebra cinza da esquerda",
+     0
+    ],
+    [
+     "Curva 6",
+     "na zebra da direita, onde o asfalto muda de cor",
+     0
+    ],
+    [
+     "Curva 11 (hairpin)",
+     "na placa de 50 m; chegando rápido na descida, já na de 150 m",
+     0
+    ],
+    [
+     "Curva 14",
+     "nas placas de 50 m, dividindo a freada",
+     0
+    ],
+    [
+     "Curva 17",
+     "na placa de 50 m",
+     0
+    ]
+   ]
+  },
+  "Autopolis International Racing Course": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Autopolis_International_Racing_Course"
+    ]
+   ],
+   "itens": [
+    [
+     "Curva 1",
+     "na placa de 100 m",
+     0
+    ],
+    [
+     "Curva 3",
+     "na estradinha da esquerda",
+     0
+    ],
+    [
+     "Curva 6 (hairpin)",
+     "em direção ao posto de fiscais",
+     0
+    ],
+    [
+     "Curva 10 (hairpin)",
+     "na segunda placa de seta da direita",
+     0
+    ],
+    [
+     "Curva 11",
+     "na placa de 50 m",
+     0
+    ]
+   ]
+  },
+  "Kyoto Driving Park - Miyabi": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Kyoto_Driving_Park_-_Miyabi"
+    ]
+   ],
+   "itens": [
+    [
+     "Curva 4",
+     "na placa de 100 m ou no começo da zebra",
+     0
+    ]
+   ]
+  },
+  "Kyoto Driving Park - Yamagiwa": {
+   "fontes": [
+    [
+     "wiki",
+     "https://gran-turismo.fandom.com/wiki/Kyoto_Driving_Park_-_Yamagiwa"
+    ]
+   ],
+   "itens": [
+    [
+     "Curva 8",
+     "na placa de distância",
+     0
+    ]
+   ]
+  }
+ }
+}

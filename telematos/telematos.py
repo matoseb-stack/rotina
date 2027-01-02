@@ -24,15 +24,18 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import analise
 import catalogo
-from banco import Banco
+from banco import CARRO_F1, Banco
 from voz import Voz
 from engenheiro import Engenheiro, ia_do_ambiente
 from f1 import PORTA as PORTA_F1, ReceptorF1
+import guias
 import importar
 from olho import Olho, VoltasLidas, leitor, pasta_da_foto
+import perguntas
 import treino
 from guia import Guia
 from recorde import Recordista
+from sessao import MODOS, Sessao, conferir_diarias, semana
 from simulador import Piloto
 from telemetria import PORTA_LOCAL as PORTA_GT7, Receptor, Separador, ler
 
@@ -168,9 +171,9 @@ class Simulado(threading.Thread):
     erro = None
     ip = "demonstração"
 
-    def __init__(self, separador, engenheiro, ao_rival):
+    def __init__(self, separador, engenheiro, ao_rival, antes):
         super().__init__(daemon=True)
-        self.ao_rival = ao_rival
+        self.ao_rival, self.antes = ao_rival, antes
         self.separador, self.engenheiro, self.atual = separador, engenheiro, None
         self.pronto = self.pausado = False
 
@@ -198,6 +201,7 @@ class Simulado(threading.Thread):
                 while self.pausado:
                     time.sleep(0.2)
                 self.atual = ler(d)
+                self.antes(self.atual)
                 self.engenheiro.receber(self.atual)
                 self.separador.receber(self.atual)
                 if passos % 1500 == 300:
@@ -210,8 +214,9 @@ class Simulado(threading.Thread):
 class Ponte:
     """Entrega cada pacote ao engenheiro e ao gravador de voltas."""
 
-    def __init__(self, separador, engenheiro):
+    def __init__(self, separador, engenheiro, antes=None):
         self.separador, self.engenheiro = separador, engenheiro
+        self.antes = antes or (lambda p: None)     # recebe o pacote primeiro
         self.recordista = None   # gravando um replay: nada conta como volta sua, e o engenheiro cala
 
     def descartar(self):
@@ -228,6 +233,7 @@ class Ponte:
                 self.recordista = None     # o replay acabou: volta ao normal
                 self.descartar()
             return
+        self.antes(p)
         self.engenheiro.reabastece = p.nome_carro is None  # só o F1 informa o nome, e nele não há reabastecimento
         self.engenheiro.receber(p)
         self.separador.receber(p)
@@ -257,13 +263,15 @@ class App:
         self.busca = {"buscando": False, "feitas": 0, "erro": None}
         self.trava_busca = threading.Lock()
         self.lidas = VoltasLidas(self.ao_ler_volta)
-        self.pista_agora = None
+        self.pista_agora = self.nome_agora = None
+        self.sessao = Sessao()
+        self.sessao.diarias = self._diarias()
         self.f1 = self.ponte = None
         self.recorde = None      # o que aconteceu com o último replay gravado
         if simular:
-            self.gt7 = Simulado(separador, self.engenheiro, self.ao_rival)
+            self.gt7 = Simulado(separador, self.engenheiro, self.ao_rival, self.ao_pacote)
         else:
-            self.ponte = Ponte(separador, self.engenheiro)
+            self.ponte = Ponte(separador, self.engenheiro, self.ao_pacote)
             self.gt7 = Receptor(self.ponte, **portas)
             self.gt7.ip = banco.ajuste("ip") or ip_da_tela()
             self.f1 = ReceptorF1(Ponte(self.separador_f1, self.engenheiro), self.ao_placar_f1, porta_f1,
@@ -280,6 +288,48 @@ class App:
 
     def ao_placar_f1(self, placar):
         return self.engenheiro.leitura(placar)
+
+    # ---------- tipo de corrida e perguntas ----------
+
+    def _diarias(self):
+        """As corridas diárias anotadas, se ainda forem as desta semana."""
+        d = json.loads(self.banco.ajuste("diarias") or "{}")
+        return d.get("lista", []) if d.get("semana") == semana() else []
+
+    def ao_pacote(self, p):
+        s = self.sessao
+        if p.volta < 1 and not s.na_corrida:
+            self.nome_agora = None
+        if s.receber(p, self.nome_agora):
+            modo, _ = s.qual()
+            if modo in ("lobby", "diaria", "sport"):
+                self.engenheiro.dizer(f"{MODOS[modo]}. Boa corrida!", False, 10)
+        self.banco.ajustes_bloqueados = s.ajustes_bloqueados()
+
+    def definir_sessao(self, d):
+        s = self.sessao
+        if "diarias" in d:
+            lista = conferir_diarias(d["diarias"])
+            self.banco.definir_ajuste("diarias", json.dumps({"semana": semana(), "lista": lista}, ensure_ascii=False))
+            s.diarias = lista
+        if "modo" in d:
+            if d["modo"] and d["modo"] not in MODOS:
+                raise ValueError("tipo de corrida desconhecido")
+            s.escolha, s.bop = d["modo"] or None, None
+        if "bop" in d:
+            s.bop = bool(d["bop"])
+        self.banco.ajustes_bloqueados = s.ajustes_bloqueados()
+
+    def perguntar(self, qual):
+        """Responde na voz do engenheiro e devolve o texto."""
+        if qual == "repetir":
+            falas = self.voz.mensagens()
+            texto = falas[-1]["texto"] if falas else "Ainda não falei nada."
+        else:
+            fonte = self.fonte
+            texto = perguntas.responder(qual, self.engenheiro, fonte.atual if fonte.recebendo() else None)
+        self.voz.dizer(texto, True)
+        return texto
 
     def falta_para_ver(self):
         """O que impede o engenheiro de ver a tela, ou None."""
@@ -310,9 +360,17 @@ class App:
             shutil.rmtree(os.path.dirname(self.foto), ignore_errors=True)
 
     def ao_ler_tela(self, d):
-        self.engenheiro.leitura(d)
         if self.jogo in PELA_TELA:
+            self.engenheiro.leitura(d)
             self.lidas.receber(d)
+            return
+        s = self.sessao
+        if s.na_corrida:
+            self.engenheiro.leitura(d)
+        else:
+            s.leituras += 1
+        if d.get("modo"):
+            s.lida = d["modo"]
 
     def ao_ler_volta(self, numero, tempo_ms, melhor_ms, anterior_ms):
         self.banco.salvar_lida(self.jogo, numero, tempo_ms)
@@ -347,7 +405,7 @@ class App:
             nomes = str(pista or "").strip()[:80], str(carro or "").strip()[:80]
             lidas = [v for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
             tempos = [v["tempo_ms"] for v in lidas if not v["piloto"]]
-            manual = preparo = ref = foto = None
+            manual = preparo = ref = foto = conjunto = None
             frenagens = []
             locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
             melhor = min(tempos, default=None)
@@ -363,7 +421,8 @@ class App:
             if m and manual:
                 locais["itens"] += treino.da_embreagem(outras[0] if outras else m)
             locais["itens"] += treino.dos_preparos(self.banco.por_preparo(pista, carro))
-            preparo = self.banco.preparo_em_uso(carro)
+            preparo = {"nome": "com BoP", "pecas": {}} if self.banco.ajustes_bloqueados and self.jogo == "gt7" else self.banco.preparo_em_uso(carro)
+            conjunto = self.banco.conjunto(pista, carro) if self.jogo == "gt7" and m else None
             frenagens, rivais, curvas = [], [], []
             if m:
                 curvas = analise.guia(m["dados"], pontos)["curvas"]
@@ -382,7 +441,8 @@ class App:
                 foto.update(numero=m["numero"], tempo_ms=m["tempo_ms"], outras=[v["numero"] for v in outras])
             if r:
                 rivais = treino.contra(m, r, pontos) if m else treino.dos_rivais(None, [r])
-        mostrar = {"ref": ref, "foto": foto, "voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
+        guia = guias.da_pista(nomes[0]) if self.jogo == "gt7" else None
+        mostrar = {"conjunto": conjunto, "guias": guia, "ref": ref, "foto": foto, "voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
                    "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
         enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
                   "cambio_manual_com_embreagem": manual, "modificacoes_do_carro": preparo, "recomendacoes_ja_dadas": locais["itens"],
@@ -391,6 +451,7 @@ class App:
                                           "medido_em": f["de"], "outro_piloto": f["rival"],
                                           "velocidade_kmh": f["vel"], "marcha": f["marcha"], "minima_kmh": f["vmin"],
                                           "ele_freia_em_media_m_depois": f["voce"]} for f in frenagens], "contra_outro_piloto": rivais,
+                  "marcos_de_freada_de_guias_do_gt7": guia and [f"{i['onde']}: {i['marco']}" for i in guia["itens"]],
                   "melhor_volta": treino.relogio(melhor) if melhor else None,
                   "curvas_em_media_contra_a_melhor_volta": locais["curvas"]}
         return mostrar, enviar
@@ -500,6 +561,11 @@ class App:
         s = self.servidor_celular
         return f"http://{meu_ip() or 'IP-DO-COMPUTADOR'}:{s.server_port}/{self.codigo}" if s else None
 
+    def menu_novo(self, p):
+        """No GT7, olha até 3 vezes o menu antes da corrida, para saber o tipo dela."""
+        s = self.sessao
+        return bool(p and not p.pausado and not p.carregando and p.volta < 1 and not s.lida and not s.escolha and s.leituras < 3)
+
     def correndo(self):
         """Se vale a pena ler a tela agora."""
         if self.pausado:
@@ -509,7 +575,7 @@ class App:
         if self.jogo in PELA_TELA:
             return True
         p = self.gt7.atual if self.gt7.recebendo() else None
-        return bool(p and p.na_pista and not p.pausado and not p.carregando and p.volta >= 1)
+        return bool(p and p.na_pista and not p.pausado and not p.carregando and p.volta >= 1) or self.menu_novo(p)
 
     def fechar(self):
         if self.servidor_celular:
@@ -523,10 +589,12 @@ class App:
 
     def ao_completar(self, volta):
         try:
-            ident = self.banco.salvar(volta)
+            modo = self.sessao.qual()[0] if volta["carro"] < CARRO_F1 else None
+            ident = self.banco.salvar({**volta, "modo": modo})
             self.novas += 1
             self.erro = None
             self.pista_agora = self.banco.pista_da_volta(ident)
+            self.nome_agora = self.banco.nomes(self.pista_agora, volta["carro"])[0]
         except Exception as e:  # a gravação não pode derrubar a recepção
             self.erro = f"Não consegui salvar a última volta: {e}"
             print(self.erro, file=sys.stderr)
@@ -559,6 +627,7 @@ class App:
                 "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
                 "pausado": self.pausado, "gravando": bool(self.ponte and self.ponte.recordista), "recorde": self.recorde,
                 "celular": self.endereco_celular(), "remoto": False,
+                "sessao": self.sessao.estado(), "perguntas": perguntas.PERGUNTAS,
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None, "pareado": ip_da_tela(),
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
@@ -860,6 +929,10 @@ class Pedido(BaseHTTPRequestHandler):
             app.definir_jogo(str(d.get("jogo")))
         elif caminho == "/api/radio":
             app.definir_radio(d)
+        elif caminho == "/api/sessao":
+            app.definir_sessao(d)
+        elif caminho == "/api/perguntar":
+            return self._responder(200, {"texto": app.perguntar(str(d.get("qual")))})
         elif caminho == "/api/voz":
             app.definir_voz(str(d.get("nome")))
         elif caminho == "/api/ouvir":
