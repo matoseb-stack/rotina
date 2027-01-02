@@ -96,6 +96,14 @@ class NoApp(unittest.TestCase):
         self.assertTrue(any(t.startswith("Curva ") and "em média" in t for t in m["voltas"]), m["voltas"])
         self.assertTrue(any("melhores trechos" in t for t in m["voltas"]), m["voltas"])
         self.assertEqual(self.app.recomendar(99, 99)[0]["voltas"], [])
+        self.assertIsNone(self.app.recomendar(99, 99)[0]["foto"])
+        f = m["foto"]                 # os números do desenho são os mesmos das recomendações e da tabela
+        citadas = {int(t.split(":")[0].split()[1]) for t in m["voltas"] if t.startswith("Curva ") and "em média" in t}
+        self.assertEqual(citadas, {c["curva"] for c in f["curvas"] if c["pior"]})
+        self.assertEqual({x["curva"]: x["s"] for x in m["frenagens"]},
+                         {c["curva"]: c["freada"] for c in f["curvas"] if c["freada"] is not None})
+        self.assertEqual(len(f["outras"]), 4)
+        self.assertLessEqual(f["curvas"][-1]["apice"], (len(f["pontos"]) - 1) * f["passo"])
 
     def test_busca(self):
         self.gravar()

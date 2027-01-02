@@ -63,6 +63,8 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 ```
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
+O pareamento é feito em **Ajustes → Tela do PS5**: você entra na conta no site da Sony, escreve o IP e o número que o PS5
+mostra, e o TeleMatos roda os comandos. Ele não vê a sua senha nem guarda o código da conta.
 
 ## As seções
 
@@ -105,6 +107,8 @@ podem diferir um pouco dos do jogo. O que faltar vai em "Outras peças e ajustes
 
 Ficam em **Recomendações**, para a pista e o carro da volta aberta em Análise. No ACC e no Assetto Corsa, em **Voltas**:
 
+- **Desenho da pista:** feito com o traçado gravado, com o número de cada curva citada nas dicas, as freadas em vermelho e,
+  em azul, as curvas onde você mais perde tempo. Abaixo dele, o número das voltas analisadas. Só no GT7 e no F1.
 - **Das suas voltas:** compara até 8 voltas recentes com a melhor e mostra onde você perde mais tempo e o que fazer.
   É calculado no seu computador, de graça.
 - **Do que o carro sentiu:** roda travada, patinação, rodas fora da pista, troca tardia, pneus e forças em G, em mais da
@@ -268,5 +272,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca teste_parear
 ```

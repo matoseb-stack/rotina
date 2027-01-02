@@ -71,7 +71,11 @@ fieldset label{display:block;padding:2px 0}fieldset select{width:100%}fieldset i
 .duas{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px;align-items:start}
 .cx{position:relative}.zoom{position:absolute;left:0;top:0;display:grid;z-index:1}.zoom button{width:34px;justify-content:center;padding:0;border:1px solid var(--linha);background:var(--papel);border-radius:6px}
 #mini{position:absolute;right:0;top:0;width:110px;height:90px;background:var(--fundo);border-radius:6px}
-svg{display:block;width:100%}#mapa{height:400px;touch-action:none;cursor:crosshair}
+#tpassos{margin:10px 0 0;padding-left:20px}#tpassos li{margin-bottom:14px;max-width:95ch}#tendereco{flex:1 1 220px;min-width:0}#tip,#tpin{width:150px}#tdenovo{margin-top:10px}
+#rfoto{margin:10px 0 0}#fotopista{height:400px}#rtopo{margin:6px 0 10px}#rtopo h3{margin-top:10px}
+#fotopista g{cursor:pointer}#fotopista text{font-weight:600}#fotopista g:focus-visible{outline:none}#fotopista g:focus-visible circle{stroke:var(--azul);stroke-width:4px}
+#rlegenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:4px}#rlegenda span{display:flex;align-items:center;gap:6px}.lfreia{width:18px;height:5px;border-radius:3px;background:#d8484d}.lpior{width:13px;height:13px;border-radius:50%;background:var(--azul)}
+svg{display:block;width:100%}{height:400px;touch-action:none;cursor:crosshair}
 .graf{touch-action:pan-y;user-select:none;cursor:crosshair}
 .g{margin-bottom:8px}.g .tit{display:flex;flex-wrap:wrap;gap:0 12px;font-size:12px;color:var(--fraca);min-height:18px}
 .g .tit b{color:var(--tinta);font:600 12px var(--num)}.g .tit b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:4px}
@@ -101,7 +105,7 @@ dialog::backdrop{background:#0008}dialog h2{font-size:17px;margin-bottom:12px}di
 ol{padding-left:20px}ol li{margin-bottom:6px}
 details>summary{cursor:pointer;font-weight:600}
 @media(max-width:1000px){.duas{grid-template-columns:minmax(0,1fr)}}
-@media(max-width:820px){.barra{flex-wrap:wrap;padding-top:8px}nav{order:3;flex-basis:100%;padding-bottom:6px}main{padding:14px 10px 40px}.vivos{grid-template-columns:minmax(0,1fr)}#mapa{height:300px}.painel,.cartao{padding:12px}header{position:static}}
+@media(max-width:820px){.barra{flex-wrap:wrap;padding-top:8px}nav{order:3;flex-basis:100%;padding-bottom:6px}main{padding:14px 10px 40px}.vivos{grid-template-columns:minmax(0,1fr)}#mapa,#fotopista{height:300px}.painel,.cartao{padding:12px}header{position:static}}
 @media(pointer:coarse){button,select,.bt,input:not([type=checkbox],[type=radio]){min-height:44px}nav a{padding:11px 12px}input[type=checkbox],input[type=radio]{width:20px;height:20px}}
 #rquais label{min-width:0;max-width:100%}#rquais select{max-width:100%}
 #frear td:nth-child(3),#frear td:nth-child(10){min-width:11em}
@@ -184,7 +188,9 @@ details>summary{cursor:pointer;font-weight:600}
     <h2>Recomendações</h2>
     <div class="linha" id="rquais"><label>Pista <select id="rpista"></select></label><label>Carro <select id="rcarro"></select></label></div>
     <p class="ajuda" id="ralvo"></p>
-    <h3>Das suas voltas</h3><ul id="rvoltas"></ul>
+    <div class="duas" id="rtopo"><figure id="rfoto" hidden><svg id="fotopista" role="group" aria-label="Desenho da pista com as curvas numeradas"></svg>
+      <figcaption class="ajuda"><span id="rlegenda"><span><i class="lfreia"></i>freada</span><span><i class="lpior"></i>onde você mais perde tempo</span></span><span id="rdas"></span></figcaption></figure>
+    <div><h3>Das suas voltas</h3><ul id="rvoltas"></ul></div></div>
     <label id="lmanual" class="ajuda"><input type="checkbox" id="manual"> Dirijo este carro com embreagem (avisar sobre ponta-taco)</label>
     <div id="pfrear" hidden><h3>Onde frear</h3><div class="rola"><table id="frear"><thead><tr><th>Curva</th><th class="n">Comece a frear</th><th>Como frear</th><th class="n">Chegando a</th><th class="n">Marcha na curva</th><th class="n">Mínima</th><th class="n">Força lateral</th><th>Você costuma frear</th><th>De onde veio</th><th id="threcorde">Outro piloto</th></tr></thead><tbody></tbody></table></div>
       <p class="ajuda">O melhor ponto de cada curva é o da passagem mais rápida por ela, entre suas voltas recentes, a sua melhor e a de um rival com o mesmo carro. A distância é até o ápice, o ponto mais lento da curva. Forte é o pedal a 75% ou mais; leve, abaixo de 45%. Em linha reta: a freada começa antes de virar. Clique em uma curva para ver o trecho em Análise.</p></div>
@@ -249,6 +255,17 @@ details>summary{cursor:pointer;font-weight:600}
     <div class="cartao"><h3>Celular</h3><button id="bcelular">Usar no celular</button><div id="celular" hidden><p class="endereco" id="ecelular"></p><p class="ajuda">Abra este endereço no navegador do celular, no mesmo Wi-Fi. Depois, no menu do navegador, escolha Adicionar à tela inicial. Este computador precisa ficar ligado, com o TeleMatos aberto. Quem tiver o endereço pode ver e apagar suas voltas.</p><div class="linha"><button id="fcelular">Desligar o acesso pelo celular</button></div></div></div>
     <div class="cartao" id="cencerrar"><h3>Programa</h3><p class="ajuda" style="margin:0">Ao fechar esta página, o TeleMatos para por completo em alguns segundos. Se ela estiver aberta também no celular, só para quando você fechar lá. Para parar tudo agora, encerre aqui.</p><div class="linha"><button id="encerrar" class="perigo">Encerrar o TeleMatos</button></div></div>
   </div>
+  <div class="painel" id="ptela" hidden><h3>Tela do PS5</h3><p id="tpareado" style="margin:0"></p>
+    <div id="tinstalar" hidden><p class="ajuda">Falta instalar o programa da tela, uma vez só. Ele pede a senha do computador, então rode no terminal. Depois, volte aqui:</p><pre class="rola">cd ~/voltas-rotina &amp;&amp; (cd tela-ps5 &amp;&amp; ./instalar.sh)</pre></div>
+    <button id="tdenovo" hidden>Parear de novo</button>
+    <ol id="tpassos" hidden>
+      <li>No PS5, em Configurações → Sistema → Uso Remoto, ative o Uso Remoto.</li>
+      <li><a id="tlogin" target="_blank" rel="noopener noreferrer">Entre na conta do PS5</a>, no site da Sony. Quando aparecer uma página escrita “redirect”, copie o endereço dela e cole aqui. Ele vale poucos minutos.
+        <form id="fconta" class="linha"><input id="tendereco" type="url" required autocomplete="off" aria-label="Endereço da página redirect" placeholder="https://remoteplay.dl.playstation.net/…"><button>Confirmar conta</button></form><p class="ajuda" id="sconta" role="status"></p></li>
+      <li>No PS5, na mesma tela do Uso Remoto, escolha Vincular dispositivo. Deixe o número na tela e escreva aqui.
+        <form id="fparear" class="linha"><label>IP do PS5 <input id="tip" required inputmode="decimal" autocomplete="off" placeholder="192.168.0.50"></label><label>Número <input id="tpin" required inputmode="numeric" autocomplete="off" maxlength="9" placeholder="8 dígitos"></label><button class="forte">Parear</button></form><p class="ajuda" id="sparear" role="status"></p></li>
+    </ol>
+    <p class="ajuda">O login é no site da Sony: o TeleMatos não vê a sua senha e não guarda o código da conta. A chave do pareamento fica só neste computador.</p></div>
 </section>
 </main>
 <script>
@@ -740,18 +757,47 @@ function escolherAlvo(pista,carro){
 }
 const comoFreia=f=>{const t=[f.forca[0].toUpperCase()+f.forca.slice(1)];if(f.reto!=null)t.push(f.reto?'em linha reta':'já virando');if(f.arrasta)t.push('aliviando até o ápice');return t.join(', ')};
 let pedidoRec=0,gravando=false,pausado=false,mostrado;
+const verCurva=n=>tentar(async()=>{await analisar(rref);const u=c?.curvas[n-1];if(u){zoom=[u.inicio,u.fim];desenhar()}})();
+let fotoAgora=null;
+function fotoDaPista(f){
+  const m=$('fotopista');$('rfoto').hidden=!f;$('rtopo').classList.toggle('duas',!!f);
+  const j=JSON.stringify(f);if(j===fotoAgora)return;fotoAgora=j;m.replaceChildren();if(!f)return;
+  const q=f.pontos,cx=limites(q,.1),t=Math.max(cx[2],cx[3]),r=t*.024,em=s=>q[Math.max(0,Math.min(q.length-1,Math.round(s/f.passo)))];
+  m.setAttribute('viewBox',cx.join(' '));
+  m.append(sv('path',{d:caminho(q)+'Z',fill:'none',stroke:'var(--linha)','stroke-width':t*.014,'stroke-linejoin':'round'}));
+  for(const k of f.curvas)if(k.freada!=null){const l=q.slice(Math.round(k.freada/f.passo),Math.round(k.apice/f.passo)+1);if(l.length>1)m.append(sv('path',{d:caminho(l),fill:'none',stroke:'#d8484d','stroke-width':t*.014,'stroke-linecap':'round','stroke-linejoin':'round'}))}
+  m.append(chegada(q,t));
+  // O número fica do lado da curva que tiver mais espaço livre.
+  const postos=[];
+  for(const k of f.curvas){const i=Math.round(k.apice/f.passo),p=em(k.apice),u=q[Math.max(0,i-3)],v=q[Math.min(q.length-1,i+3)],dx=v[0]-u[0],dy=v[1]-u[1],n=Math.hypot(dx,dy)||1;
+    let melhor=null;
+    for(const o of [1.9,-1.9,3,-3,4.2,-4.2]){const x=p[0]-dy/n*o*r,y=p[1]+dx/n*o*r;
+      const folga=Math.min(...postos.map(z=>Math.hypot(z[0]-x,z[1]-y)/2.2),...q.map(z=>Math.hypot(z[0]-x,z[1]-y)/1.5));
+      if(!melhor||folga>melhor[2]&&melhor[2]<r)melhor=[x,y,folga]}
+    const [x,y]=melhor;postos.push(melhor);
+    const dica=`Curva ${k.curva}`+(k.freada!=null?`. Freada ${k.forca}, ${num(Math.max(0,5*Math.round((k.apice-k.freada)/5)))} m antes do ápice`:'. Sem freada')+(k.perde>=.03?`. Você perde ${num(k.perde,2)} s em média`:'');
+    const g=sv('g',{tabindex:0,role:'button','aria-label':dica+'. Ver em Análise'});g.append(sv('title',{},dica),
+      sv('line',{x1:p[0],y1:p[1],x2:x,y2:y,stroke:'var(--fraca)','stroke-width':1,'vector-effect':'non-scaling-stroke'}),
+      sv('circle',{cx:x,cy:y,r,fill:k.pior?'var(--azul)':'var(--papel)',stroke:k.pior?'var(--azul)':'var(--fraca)','stroke-width':1.2,'vector-effect':'non-scaling-stroke'}),
+      sv('text',{x,y,'text-anchor':'middle','dominant-baseline':'central',style:`font-size:${r*1.15}px;fill:${k.pior?'#fff':'var(--tinta)'}`},k.curva));
+    g.onclick=()=>verCurva(k.curva);g.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();verCurva(k.curva)}};m.append(g)}
+  $('rlegenda').hidden=!f.curvas.length;
+  $('rlegenda').children[0].hidden=!f.curvas.some(k=>k.freada!=null);$('rlegenda').children[1].hidden=!f.curvas.some(k=>k.pior);
+  const o=f.outras||[];
+  $('rdas').textContent=f.numero!=null?`Desenho feito com o traçado que o TeleMatos gravou. Analisei a sua melhor volta (volta ${f.numero}, ${tempo(f.tempo_ms)})${o.length?` contra ${o.length>1?'as voltas':'a volta'} ${o.length>1?[...o].reverse().slice(0,-1).join(', ')+' e '+o[0]:o[0]}`:''}. Clique em um número para ver a curva em Análise.`:f.curvas.length?'As curvas vêm da volta do outro piloto.':'Complete uma volta lançada com este carro para numerar as curvas.';
+}
 async function recomendar(){
   quais();
   const t=alvo(),n=++pedidoRec,ok=t.pista&&t.carro;
   if(!ok){$('rec').hidden=true;return}
   const r=await api('recomendar?'+new URLSearchParams(t));
   if(n!==pedidoRec)return;
-  $('rec').hidden=false;rref=r.ref;
+  $('rec').hidden=false;rref=r.ref;fotoDaPista(r.foto);
   $('rvoltas').replaceChildren(...(r.voltas.length?r.voltas:['Faça mais uma volta completa para aparecerem aqui.']).map(x=>el('li',{textContent:x})));
   $('pfrear').hidden=!r.frenagens?.length;
   const dele=(r.frenagens||[]).find(f=>f.rival)?.rival.de,temRival=!!dele&&r.frenagens.some(f=>f.voce!=null);
   $('threcorde').hidden=!temRival;$('threcorde').textContent=dele||'';
-  $('frear').querySelector('tbody').replaceChildren(...(r.frenagens||[]).map(f=>el('tr',{className:'vai',onclick:tentar(async()=>{await analisar(rref);const u=c?.curvas[f.curva-1];if(u){zoom=[u.inicio,u.fim];desenhar()}})},cel(el('button',{className:'t',textContent:f.curva,ariaLabel:`Ver a curva ${f.curva} em Análise`})),cel(num(f.antes)+' m antes','n'),cel(comoFreia(f)),cel(num(vel(f.vel))+' '+un().vel,'n'),cel(f.marcha?f.marcha+'ª':'–','n'),cel(num(vel(f.vmin))+' '+un().vel,'n'),cel(f.g==null?'–':num(f.g,2)+' G','n'),
+  $('frear').querySelector('tbody').replaceChildren(...(r.frenagens||[]).map(f=>el('tr',{className:'vai',onclick:()=>verCurva(f.curva)},cel(el('button',{className:'t',textContent:f.curva,ariaLabel:`Ver a curva ${f.curva} em Análise`})),cel(num(f.antes)+' m antes','n'),cel(comoFreia(f)),cel(num(vel(f.vel))+' '+un().vel,'n'),cel(f.marcha?f.marcha+'ª':'–','n'),cel(num(vel(f.vmin))+' '+un().vel,'n'),cel(f.g==null?'–':num(f.g,2)+' G','n'),
     cel(f.voce==null?'–':Math.abs(f.voce)<5?'no ponto':`${Math.abs(f.voce)} m ${f.voce<0?'mais cedo':'mais tarde'}`),cel(f.de),...temRival?[cel(f.rival?`${num(f.rival.antes)} m antes. ${comoFreia(f.rival)}`:'–')]:[])));
   $('rrivais').replaceChildren(...(r.rivais.length?r.rivais:[{gt7:'Nenhuma volta de outro piloto nesta pista. Grave o recorde, no quadro acima, peça a um amigo o CSV da volta dele, baixado no TeleMatos, ou importe, em Voltas, um arquivo do TRACE ou do GT7 Datalogger.',f1:'No Contra o Relógio, escolha um rival na classificação do jogo e dê uma volta: a dele aparece aqui. Também dá para importar o CSV de um amigo.'}[jogo]||'Anote acima o tempo de outro piloto, com o nome dele, para comparar.']).map(x=>el('li',{textContent:x})));
   $('ralvo').textContent=pelaTela?'':'Cada pista e cada carro têm as suas. Escolha acima.';$('lmanual').hidden=jogo!=='gt7';$('manual').checked=!pelaTela&&dados.manuais.includes(+rc);
@@ -773,6 +819,20 @@ function chave(b){
   if(b.feitas!==feitas){feitas=b.feitas;if(jogo)recomendar().catch(x=>erro(x.message))}
 }
 const meu=f=>document.activeElement!==f;
+let pareado,refazer=false,pediuLogin=false;
+function telaPS5(e){
+  pareado=e.pareado;$('ptela').hidden=e.remoto||e.simular;if(e.remoto||e.simular)return;
+  const passos=e.tela&&(!pareado||refazer);
+  $('tinstalar').hidden=e.tela;$('tpassos').hidden=!passos;$('tdenovo').hidden=!e.tela||!pareado||refazer;
+  $('tpareado').textContent=e.tela&&pareado?`Pareado com o PS5 em ${pareado}. Use o botão Ver tela do PS5, no alto.`:'';
+  if(passos&&!pediuLogin){pediuLogin=true;if(!$('tip').value)$('tip').value=e.ip||pareado||'';
+    api('psn').then(p=>{$('tlogin').href=p.endereco;if(p.confirmada)$('sconta').textContent='Conta confirmada.'}).catch(x=>{$('sconta').textContent=x.message})}
+}
+const enviar=(f,s,antes,acao)=>$(f).onsubmit=async ev=>{ev.preventDefault();const b=$(f).querySelector('button');b.disabled=true;$(s).textContent=antes;
+  try{$(s).textContent=await acao()}catch(x){$(s).textContent='Não deu certo: '+x.message}finally{b.disabled=false}};
+enviar('fconta','sconta','Confirmando com a Sony…',async()=>{await api('conta',{endereco:$('tendereco').value});$('tendereco').value='';return'Conta confirmada. Siga para o próximo passo.'});
+enviar('fparear','sparear','Pareando com o PS5…',async()=>{await api('parear',{ip:$('tip').value,pin:$('tpin').value});$('tpin').value='';$('sconta').textContent='';refazer=false;pediuLogin=false;delete $('ip').dataset.sujo;return''});
+$('tdenovo').onclick=()=>{refazer=true;$('tpassos').hidden=false;$('tdenovo').hidden=true};
 // Enquanto esta ligação existe, o programa sabe que a página está aberta.
 let presenca;
 const marcarPresenca=()=>{if(!presenca||presenca.readyState===2)presenca=new EventSource('/api/presenca')};
@@ -796,7 +856,7 @@ async function vigiar(){
     $('vivo').className=e.recebendo?'sim':'';
     $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(pausado?'Ao vivo parado: nenhuma volta é gravada':v?(e.gravando?'Assistindo ao replay':v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${num(vel(v.vel))} ${un().vel}`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5 em Ajustes');
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
-    $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
+    $('fip').hidden=e.simular;telaPS5(e);$('tela').hidden=!e.tela||e.simular;
     radio(e.radio);
     $('celular').hidden=!e.celular;$('ecelular').textContent=e.celular||'';
     $('bcelular').parentNode.hidden=e.remoto;$('bcelular').hidden=!!e.celular;$('cencerrar').hidden=e.remoto;if(e.remoto)$('rchave').hidden=true;
@@ -875,7 +935,7 @@ for(const q of document.querySelectorAll('[data-nomear]'))q.onclick=tentar(async
   const n=await pedirNome(t==='pista'?'Nome da pista':'Nome do carro',dados[t+'s'][id],nomesDe(t));
   if(n){await api('nomear',{tipo:t,id:+id,nome:n.slice(0,80)});await recarregar()}});
 $('apagar').onclick=tentar(async()=>{const v=volta(a);if(v&&confirm(`Apagar a volta de ${tempo(v.tempo_ms)}? Não dá para desfazer.`)){await api('apagar',{id:a});await recarregar()}});
-$('tela').onclick=tentar(()=>api('tela',{}));
+$('tela').onclick=tentar(async()=>{if(!pareado){ir('ajustes');setTimeout(()=>$('ptela').scrollIntoView({block:'start'}),100);return}await api('tela',{})});
 $('encerrar').onclick=tentar(async()=>{if(confirm('Encerrar o TeleMatos? As próximas voltas não serão gravadas.'))await api('encerrar',{})});
 for(const i of ['tema','uvel','utemp']){const v=guardado(i);if(v)$(i).value=v;$(i).onchange=()=>{guardar(i,$(i).value);vestir();if(i!=='tema'){listar();resumos();if(c)mostrar()}}}
 function vestir(){document.documentElement.dataset.tema=$('tema').value}
