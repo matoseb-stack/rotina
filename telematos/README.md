@@ -63,6 +63,8 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 ```
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
+O pareamento é feito em **Ajustes → Tela do PS5**: você entra na conta no site da Sony, escreve o IP e o número que o PS5
+mostra, e o TeleMatos roda os comandos. Ele não vê a sua senha nem guarda o código da conta.
 
 ## As seções
 
@@ -270,5 +272,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca teste_parear
 ```

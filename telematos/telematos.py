@@ -4,6 +4,7 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import secrets
 import select
 import shutil
@@ -105,6 +106,26 @@ def trazer_voltas_antigas(destino):
 def achar_tela():
     # Aberto pelo menu, o PATH pode não ter ~/.local/bin.
     return shutil.which("tela-ps5") or shutil.which(os.path.expanduser("~/.local/bin/tela-ps5"))
+
+
+def achar_conta():
+    """O programa do tela-ps5 que descobre o código da conta PSN."""
+    return shutil.which("tela-ps5-conta") or shutil.which(os.path.expanduser("~/.local/bin/tela-ps5-conta"))
+
+
+def perguntar_conta(endereco, espera):
+    """Roda o tela-ps5-conta com este endereço como resposta. O endereço não vai na linha de comando nem em arquivo."""
+    programa = achar_conta()
+    if not programa:
+        raise ValueError("instale antes o tela-ps5")
+    try:
+        return subprocess.run([programa], input=endereco + "\n", capture_output=True, text=True, timeout=espera)
+    except (OSError, subprocess.TimeoutExpired):
+        raise ValueError("o programa da conta não respondeu. Tente de novo") from None
+
+
+def ultima_linha(texto, senao):
+    return next((x.strip() for x in reversed(texto.splitlines()) if x.strip()), senao)
 
 
 def codigo_novo():
@@ -216,6 +237,7 @@ class App:
     def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, porta_f1=PORTA_F1, economica=False, **portas):
         self.banco = banco
         self.simular = simular
+        self.conta_psn, self.trava_parear = None, threading.Lock()     # o código da conta fica só na memória
         self.presenca, self.telas = Presenca(), []      # `telas`: as janelas do tela-ps5 abertas daqui
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
         self.erro = None
@@ -538,7 +560,7 @@ class App:
                 "pausado": self.pausado, "gravando": bool(self.ponte and self.ponte.recordista), "recorde": self.recorde,
                 "celular": self.endereco_celular(), "remoto": False,
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
-                "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
+                "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None, "pareado": ip_da_tela(),
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
                           "tem_voz": self.voz.funciona, "natural": self.voz.natural, "qual": self.voz.nome, "vozes": self.voz.opcoes(),
                           "baixando": self.voz.baixando, "falha_voz": self.voz.falha, "frear": self.engenheiro.frear, "duracao": self.engenheiro.duracao_min,
@@ -643,10 +665,53 @@ class App:
             raise ValueError("marque Falar em voz alta para ouvir")
         self.voz.dizer("Oi! Sou eu, seu engenheiro. Curva 6: freie 120 metros antes do ápice, terceira marcha. Vamos juntos!")
 
+    def entrada_psn(self):
+        """O endereço de login da Sony e se a conta já foi confirmada."""
+        saida = perguntar_conta("", 10).stdout
+        return {"endereco": next((x.strip() for x in saida.splitlines() if x.startswith("https://")), None),
+                "confirmada": self.conta_psn is not None}
+
+    def confirmar_conta(self, endereco):
+        endereco = endereco.strip()
+        if not endereco.startswith("https://remoteplay.dl.playstation.net/") or len(endereco.split()) != 1:
+            raise ValueError("copie o endereço inteiro da página final, a que mostra só “redirect”")
+        r = perguntar_conta(endereco, 50)
+        conta = ultima_linha(r.stdout, "")
+        if r.returncode or not re.fullmatch(r"[A-Za-z0-9+/]{11}=", conta):
+            raise ValueError(ultima_linha(r.stderr, "não consegui confirmar a conta. Entre de novo"))
+        self.conta_psn = conta
+
+    def parear(self, ip, pin):
+        programa = achar_tela()
+        if not programa:
+            raise ValueError("instale antes o tela-ps5")
+        if not self.conta_psn:
+            raise ValueError("confirme antes a conta do PS5")
+        if not ip_valido(ip):
+            raise ValueError("endereço inválido: use algo como 192.168.0.50")
+        if not re.fullmatch("[0-9]{8}", pin):
+            raise ValueError("o número que aparece no PS5 tem 8 dígitos")
+        if not self.trava_parear.acquire(blocking=False):
+            raise ValueError("o pareamento já está em andamento")
+        try:
+            r = subprocess.run([programa, "parear", ip, self.conta_psn, pin], stdin=subprocess.DEVNULL,
+                               capture_output=True, text=True, timeout=90)
+        except (OSError, subprocess.TimeoutExpired):
+            raise ValueError("o PS5 não respondeu. Confira o IP e gere outro número") from None
+        finally:
+            self.trava_parear.release()
+        if r.returncode:
+            raise ValueError(ultima_linha(r.stderr, "não pareou. Gere outro número no PS5 e tente de novo"))
+        self.conta_psn = None
+        if not self.simular:
+            self.definir_ip(ip)
+
     def abrir_tela(self):
         programa = achar_tela()
         if not programa:
             raise ValueError("o tela-ps5 não está instalado")
+        if not ip_da_tela():
+            raise ValueError("falta parear com o PS5: veja Tela do PS5, em Ajustes")
         comando = [programa]
         if self.olho:
             ajuda = subprocess.run([programa, "--help"], capture_output=True, text=True, timeout=10).stdout
@@ -712,6 +777,8 @@ class Pedido(BaseHTTPRequestHandler):
             self._responder(200, {**e, "remoto": True, "celular": None, "tela": False} if self.remoto else e)
         elif url.path == "/api/presenca":
             self._presenca()
+        elif url.path == "/api/psn":
+            self._responder(200, self.app.entrada_psn())
         elif url.path == "/icone.svg":
             self._responder(200, ICONE, "image/svg+xml")
         elif url.path == "/app.webmanifest":
@@ -799,6 +866,10 @@ class Pedido(BaseHTTPRequestHandler):
             app.ouvir_voz()
         elif caminho == "/api/tela":
             app.abrir_tela()
+        elif caminho == "/api/conta":
+            app.confirmar_conta(str(d.get("endereco", "")))
+        elif caminho == "/api/parear":
+            app.parear(str(d.get("ip", "")).strip(), "".join(str(d.get("pin", "")).split()))
         elif caminho == "/api/manual":
             if not app.banco.definir_manual(int(d.get("id", 0)), bool(d.get("manual"))):
                 raise LookupError("carro não encontrado")
@@ -859,7 +930,8 @@ class PedidoCelular(Pedido):
             time.sleep(1)            # desanima quem tenta adivinhar
             self.close_connection = True
             return self._responder(403, "Abra o endereço completo que aparece no TeleMatos do computador.", "text/plain")
-        if caminho in ("/api/encerrar", "/api/celular", "/api/tela", "/api/olho", "/api/voz", "/api/ouvir"):
+        if caminho in ("/api/encerrar", "/api/celular", "/api/tela", "/api/olho", "/api/voz", "/api/ouvir",
+                       "/api/psn", "/api/conta", "/api/parear"):
             self.close_connection = True
             return self._responder(403, {"erro": "isso só dá para fazer no computador"})
         self._executar(acao)

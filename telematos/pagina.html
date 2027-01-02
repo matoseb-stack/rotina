@@ -71,10 +71,11 @@ fieldset label{display:block;padding:2px 0}fieldset select{width:100%}fieldset i
 .duas{display:grid;grid-template-columns:minmax(0,5fr) minmax(0,6fr);gap:14px;align-items:start}
 .cx{position:relative}.zoom{position:absolute;left:0;top:0;display:grid;z-index:1}.zoom button{width:34px;justify-content:center;padding:0;border:1px solid var(--linha);background:var(--papel);border-radius:6px}
 #mini{position:absolute;right:0;top:0;width:110px;height:90px;background:var(--fundo);border-radius:6px}
+#tpassos{margin:10px 0 0;padding-left:20px}#tpassos li{margin-bottom:14px;max-width:95ch}#tendereco{flex:1 1 220px;min-width:0}#tip,#tpin{width:150px}#tdenovo{margin-top:10px}
 #rfoto{margin:10px 0 0}#fotopista{height:400px}#rtopo{margin:6px 0 10px}#rtopo h3{margin-top:10px}
 #fotopista g{cursor:pointer}#fotopista text{font-weight:600}#fotopista g:focus-visible{outline:none}#fotopista g:focus-visible circle{stroke:var(--azul);stroke-width:4px}
 #rlegenda{display:flex;flex-wrap:wrap;gap:4px 16px;margin-bottom:4px}#rlegenda span{display:flex;align-items:center;gap:6px}.lfreia{width:18px;height:5px;border-radius:3px;background:#d8484d}.lpior{width:13px;height:13px;border-radius:50%;background:var(--azul)}
-svg{display:block;width:100%}#mapa{height:400px;touch-action:none;cursor:crosshair}
+svg{display:block;width:100%}{height:400px;touch-action:none;cursor:crosshair}
 .graf{touch-action:pan-y;user-select:none;cursor:crosshair}
 .g{margin-bottom:8px}.g .tit{display:flex;flex-wrap:wrap;gap:0 12px;font-size:12px;color:var(--fraca);min-height:18px}
 .g .tit b{color:var(--tinta);font:600 12px var(--num)}.g .tit b::before{content:"";display:inline-block;width:9px;height:9px;border-radius:2px;background:var(--c);margin-right:4px}
@@ -254,6 +255,17 @@ details>summary{cursor:pointer;font-weight:600}
     <div class="cartao"><h3>Celular</h3><button id="bcelular">Usar no celular</button><div id="celular" hidden><p class="endereco" id="ecelular"></p><p class="ajuda">Abra este endereço no navegador do celular, no mesmo Wi-Fi. Depois, no menu do navegador, escolha Adicionar à tela inicial. Este computador precisa ficar ligado, com o TeleMatos aberto. Quem tiver o endereço pode ver e apagar suas voltas.</p><div class="linha"><button id="fcelular">Desligar o acesso pelo celular</button></div></div></div>
     <div class="cartao" id="cencerrar"><h3>Programa</h3><p class="ajuda" style="margin:0">Ao fechar esta página, o TeleMatos para por completo em alguns segundos. Se ela estiver aberta também no celular, só para quando você fechar lá. Para parar tudo agora, encerre aqui.</p><div class="linha"><button id="encerrar" class="perigo">Encerrar o TeleMatos</button></div></div>
   </div>
+  <div class="painel" id="ptela" hidden><h3>Tela do PS5</h3><p id="tpareado" style="margin:0"></p>
+    <div id="tinstalar" hidden><p class="ajuda">Falta instalar o programa da tela, uma vez só. Ele pede a senha do computador, então rode no terminal. Depois, volte aqui:</p><pre class="rola">cd ~/voltas-rotina &amp;&amp; (cd tela-ps5 &amp;&amp; ./instalar.sh)</pre></div>
+    <button id="tdenovo" hidden>Parear de novo</button>
+    <ol id="tpassos" hidden>
+      <li>No PS5, em Configurações → Sistema → Uso Remoto, ative o Uso Remoto.</li>
+      <li><a id="tlogin" target="_blank" rel="noopener noreferrer">Entre na conta do PS5</a>, no site da Sony. Quando aparecer uma página escrita “redirect”, copie o endereço dela e cole aqui. Ele vale poucos minutos.
+        <form id="fconta" class="linha"><input id="tendereco" type="url" required autocomplete="off" aria-label="Endereço da página redirect" placeholder="https://remoteplay.dl.playstation.net/…"><button>Confirmar conta</button></form><p class="ajuda" id="sconta" role="status"></p></li>
+      <li>No PS5, na mesma tela do Uso Remoto, escolha Vincular dispositivo. Deixe o número na tela e escreva aqui.
+        <form id="fparear" class="linha"><label>IP do PS5 <input id="tip" required inputmode="decimal" autocomplete="off" placeholder="192.168.0.50"></label><label>Número <input id="tpin" required inputmode="numeric" autocomplete="off" maxlength="9" placeholder="8 dígitos"></label><button class="forte">Parear</button></form><p class="ajuda" id="sparear" role="status"></p></li>
+    </ol>
+    <p class="ajuda">O login é no site da Sony: o TeleMatos não vê a sua senha e não guarda o código da conta. A chave do pareamento fica só neste computador.</p></div>
 </section>
 </main>
 <script>
@@ -807,6 +819,20 @@ function chave(b){
   if(b.feitas!==feitas){feitas=b.feitas;if(jogo)recomendar().catch(x=>erro(x.message))}
 }
 const meu=f=>document.activeElement!==f;
+let pareado,refazer=false,pediuLogin=false;
+function telaPS5(e){
+  pareado=e.pareado;$('ptela').hidden=e.remoto||e.simular;if(e.remoto||e.simular)return;
+  const passos=e.tela&&(!pareado||refazer);
+  $('tinstalar').hidden=e.tela;$('tpassos').hidden=!passos;$('tdenovo').hidden=!e.tela||!pareado||refazer;
+  $('tpareado').textContent=e.tela&&pareado?`Pareado com o PS5 em ${pareado}. Use o botão Ver tela do PS5, no alto.`:'';
+  if(passos&&!pediuLogin){pediuLogin=true;if(!$('tip').value)$('tip').value=e.ip||pareado||'';
+    api('psn').then(p=>{$('tlogin').href=p.endereco;if(p.confirmada)$('sconta').textContent='Conta confirmada.'}).catch(x=>{$('sconta').textContent=x.message})}
+}
+const enviar=(f,s,antes,acao)=>$(f).onsubmit=async ev=>{ev.preventDefault();const b=$(f).querySelector('button');b.disabled=true;$(s).textContent=antes;
+  try{$(s).textContent=await acao()}catch(x){$(s).textContent='Não deu certo: '+x.message}finally{b.disabled=false}};
+enviar('fconta','sconta','Confirmando com a Sony…',async()=>{await api('conta',{endereco:$('tendereco').value});$('tendereco').value='';return'Conta confirmada. Siga para o próximo passo.'});
+enviar('fparear','sparear','Pareando com o PS5…',async()=>{await api('parear',{ip:$('tip').value,pin:$('tpin').value});$('tpin').value='';$('sconta').textContent='';refazer=false;pediuLogin=false;delete $('ip').dataset.sujo;return''});
+$('tdenovo').onclick=()=>{refazer=true;$('tpassos').hidden=false;$('tdenovo').hidden=true};
 // Enquanto esta ligação existe, o programa sabe que a página está aberta.
 let presenca;
 const marcarPresenca=()=>{if(!presenca||presenca.readyState===2)presenca=new EventSource('/api/presenca')};
@@ -830,7 +856,7 @@ async function vigiar(){
     $('vivo').className=e.recebendo?'sim':'';
     $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(pausado?'Ao vivo parado: nenhuma volta é gravada':v?(e.gravando?'Assistindo ao replay':v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${num(vel(v.vel))} ${un().vel}`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5 em Ajustes');
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
-    $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
+    $('fip').hidden=e.simular;telaPS5(e);$('tela').hidden=!e.tela||e.simular;
     radio(e.radio);
     $('celular').hidden=!e.celular;$('ecelular').textContent=e.celular||'';
     $('bcelular').parentNode.hidden=e.remoto;$('bcelular').hidden=!!e.celular;$('cencerrar').hidden=e.remoto;if(e.remoto)$('rchave').hidden=true;
@@ -909,7 +935,7 @@ for(const q of document.querySelectorAll('[data-nomear]'))q.onclick=tentar(async
   const n=await pedirNome(t==='pista'?'Nome da pista':'Nome do carro',dados[t+'s'][id],nomesDe(t));
   if(n){await api('nomear',{tipo:t,id:+id,nome:n.slice(0,80)});await recarregar()}});
 $('apagar').onclick=tentar(async()=>{const v=volta(a);if(v&&confirm(`Apagar a volta de ${tempo(v.tempo_ms)}? Não dá para desfazer.`)){await api('apagar',{id:a});await recarregar()}});
-$('tela').onclick=tentar(()=>api('tela',{}));
+$('tela').onclick=tentar(async()=>{if(!pareado){ir('ajustes');setTimeout(()=>$('ptela').scrollIntoView({block:'start'}),100);return}await api('tela',{})});
 $('encerrar').onclick=tentar(async()=>{if(confirm('Encerrar o TeleMatos? As próximas voltas não serão gravadas.'))await api('encerrar',{})});
 for(const i of ['tema','uvel','utemp']){const v=guardado(i);if(v)$(i).value=v;$(i).onchange=()=>{guardar(i,$(i).value);vestir();if(i!=='tema'){listar();resumos();if(c)mostrar()}}}
 function vestir(){document.documentElement.dataset.tema=$('tema').value}
