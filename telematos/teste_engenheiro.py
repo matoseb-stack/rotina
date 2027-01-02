@@ -1,4 +1,5 @@
 """Regras do engenheiro, voz e IA. Rode com: python3 -m unittest -v teste_engenheiro"""
+import contextlib
 import io
 import json
 import os
@@ -295,6 +296,19 @@ class Tela(unittest.TestCase):
             correndo[0] = False                         # pausou com uma foto pronta
             o.olhar()
             self.assertEqual(os.listdir(d), [])
+
+    def test_sem_apagar_a_foto_nao_salva(self):
+        with tempfile.TemporaryDirectory() as d:
+            foto, ler, salvar = os.path.join(d, "f.jpg"), mock.Mock(return_value={"posicao": 2}), mock.Mock()
+            salvar.side_effect = lambda _: self.assertEqual(os.listdir(d), [])
+            o = olho.Olho(foto, ler, lambda: True, salvar)
+            for falha in (True, False):
+                o.olhar()
+                with open(foto, "wb") as f:
+                    f.write(b"x")
+                with mock.patch("olho.os.unlink", side_effect=OSError) if falha else contextlib.nullcontext():
+                    o.olhar()
+                self.assertEqual((ler.called, salvar.called, bool(o.aviso)), (not falha, not falha, falha))
 
     def test_fotos_so_na_memoria(self):
         pasta = olho.pasta_da_foto()

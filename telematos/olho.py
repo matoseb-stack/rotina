@@ -75,11 +75,13 @@ class Olho(threading.Thread):
         self.pedido = time.monotonic()
 
     def _apagar(self):
+        """Apaga a foto. Devolve se ela não existe mais."""
         self.pedido = None
         try:
             os.unlink(self.foto)
         except OSError:
             pass
+        return not os.path.lexists(self.foto)
 
     def olhar(self):
         """Uma leitura. Devolve quantos segundos esperar até a próxima."""
@@ -98,7 +100,10 @@ class Olho(threading.Thread):
             if self.pedido is None or time.monotonic() - self.pedido > ESPERA:
                 self.aviso = "Para saber a posição, abra a tela do PS5 pelo botão desta página."
             return 0.3
-        self._apagar()
+        # A ordem importa: a foto é apagada primeiro, e só depois os números dela são usados e salvos.
+        if not self._apagar():
+            self.aviso = "Não consegui apagar a foto da tela, então não li nem salvei nada dela."
+            return self.intervalo
         try:
             dados = self.ler(jpeg)
         except Exception as e:  # rede, limite, recusa
@@ -106,6 +111,7 @@ class Olho(threading.Thread):
             self.aviso = "A IA não conseguiu ler a tela. Tentando de novo."
             print(f"Leitura da tela falhou: {type(e).__name__}: {e}", file=sys.stderr)
             return min(120, self.intervalo * 2 ** min(self.falhas, 4))
+        del jpeg                     # nem a cópia em memória existe quando os números são salvos
         self.falhas, self.aviso = 0, None
         self.entregar(dados)
         if not any(dados.values()):  # menu ou replay: olha com menos frequência
