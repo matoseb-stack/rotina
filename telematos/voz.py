@@ -357,9 +357,14 @@ class Voz(threading.Thread):
         threading.Thread(target=trabalhar, daemon=True).start()
 
     def fechar(self):
+        self.ligada = False
+        with self.trava:
+            for som in (self.tocando, self.aviso):
+                if som and som.poll() is None:
+                    som.terminate()
         with self.trava_piper:
             self._largar()
-            self.ligada, self.nome = False, SISTEMA      # não abre de novo
+            self.nome = SISTEMA      # não abre de novo
 
 
 if __name__ == "__main__":

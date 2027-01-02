@@ -5,6 +5,7 @@ import hashlib
 import json
 import os
 import secrets
+import select
 import shutil
 import signal
 import socket
@@ -110,6 +111,37 @@ def codigo_novo():
     return "".join(secrets.choice("abcdefghjkmnpqrstuvwxyz23456789") for _ in range(8))  # sem letras parecidas
 
 
+class Presenca:
+    """Sabe se a página está aberta em algum lugar. Cada página mantém uma ligação, que cai quando ela é fechada."""
+    ESPERA = 8                 # segundos sem nenhuma página: dá tempo de recarregar
+    ESPERA_CELULAR = 120       # o celular solta a ligação quando a tela apaga
+
+    def __init__(self):
+        self.trava = threading.Lock()
+        self.abertas, self.fim = 0, None
+
+    def entrar(self):
+        with self.trava:
+            self.abertas, self.fim = self.abertas + 1, None
+
+    def saiu(self, remoto):
+        with self.trava:
+            self.abertas -= 1
+            if not self.abertas:
+                self.fim = time.monotonic() + (self.ESPERA_CELULAR if remoto else self.ESPERA)
+
+    def acabou(self):
+        """Falso enquanto nenhuma página foi aberta: o navegador pode demorar."""
+        with self.trava:
+            return self.fim is not None and time.monotonic() >= self.fim
+
+
+def vigiar_presenca(presenca, encerrar):
+    while not presenca.acabou():
+        time.sleep(0.5)
+    encerrar()
+
+
 class Simulado(threading.Thread):
     """Faz o papel do PS5 na demonstração."""
     erro = None
@@ -184,6 +216,7 @@ class App:
     def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, porta_f1=PORTA_F1, economica=False, **portas):
         self.banco = banco
         self.simular = simular
+        self.presenca, self.telas = Presenca(), []      # `telas`: as janelas do tela-ps5 abertas daqui
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
         self.erro = None
         separador = self.separador_gt7 = Separador(self.ao_completar)
@@ -459,6 +492,9 @@ class App:
             self.servidor_celular.server_close()
         self.definir_olho(False)
         self.voz.fechar()
+        for t in self.telas:
+            if t.poll() is None:
+                t.terminate()
 
     def ao_completar(self, volta):
         try:
@@ -616,6 +652,7 @@ class App:
             comando += ["--720", "--foto-pedida", self.foto]  # 720p basta para ler os números e pesa menos
         filho = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, start_new_session=True)
+        self.telas = [t for t in self.telas if t.poll() is None] + [filho]
         threading.Thread(target=filho.wait, daemon=True).start()
 
 
@@ -670,6 +707,8 @@ class Pedido(BaseHTTPRequestHandler):
         elif url.path == "/api/estado":
             e = self.app.estado()
             self._responder(200, {**e, "remoto": True, "celular": None, "tela": False} if self.remoto else e)
+        elif url.path == "/api/presenca":
+            self._presenca()
         elif url.path == "/icone.svg":
             self._responder(200, ICONE, "image/svg+xml")
         elif url.path == "/app.webmanifest":
@@ -698,6 +737,24 @@ class Pedido(BaseHTTPRequestHandler):
                             Content_Disposition=f'attachment; filename="volta-{n}.csv"')
         else:
             raise LookupError("página não encontrada")
+
+    def _presenca(self):
+        """Segura a ligação enquanto a página estiver aberta."""
+        self.close_connection = True
+        presenca = self.app.presenca
+        presenca.entrar()
+        try:
+            self.send_response(200)
+            self.send_header("Content-Type", "text/event-stream")
+            self.send_header("Cache-Control", "no-store")
+            self.end_headers()
+            self.wfile.write(b"retry: 1000\n\n")
+            while not select.select([self.connection], [], [], 15)[0]:
+                self.wfile.write(b":\n\n")     # descobre o celular que sumiu da rede sem avisar
+        except OSError:
+            pass
+        finally:
+            presenca.saiu(self.remoto)
 
     def _post(self):
         if self.headers.get("X-Voltas") != "1":  # outro site não consegue mandar este cabeçalho
@@ -904,7 +961,8 @@ def main():
     def sair(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, sair)
-    print("TeleMatos em", endereco, "(Ctrl+C encerra)", flush=True)
+    print("TeleMatos em", endereco, "(fechar a página encerra)", flush=True)
+    threading.Thread(target=vigiar_presenca, args=(app.presenca, servidor.shutdown), daemon=True).start()
     if not op.sem_navegador:
         webbrowser.open(endereco)
     try:

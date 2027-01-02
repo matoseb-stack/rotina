@@ -52,7 +52,9 @@ Para atualizar, rode `git pull` na pasta e o `./instalar.sh` de novo. As voltas 
    - **ACC e Assetto Corsa:** na aba do jogo, escreva a pista, o carro e o tempo de cada volta.
 3. Dirija. No GT7 e no F1, a volta aparece na lista quando você cruza a linha de chegada.
 
-Fechar o navegador não para a gravação: use **Encerrar o TeleMatos**, em Ajustes.
+Deixe a página aberta enquanto joga; ela pode ficar atrás de outras janelas. Ao fechá-la, o TeleMatos para por completo em
+uns 10 segundos: gravação, engenheiro, leitura da tela e a janela da tela do PS5 aberta por ele. As voltas salvas ficam.
+Se a página estiver aberta também no celular, ele só para depois que você fechar lá (até 2 minutos depois).
 
 Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 
@@ -266,5 +268,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio teste_presenca
 ```

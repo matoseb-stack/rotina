@@ -247,7 +247,7 @@ details>summary{cursor:pointer;font-weight:600}
     <div class="cartao"><h3>Aparência e unidades</h3><div class="opcoes"><label>Tema <select id="tema"><option value="">Igual ao sistema</option><option value="claro">Claro</option><option value="escuro">Escuro</option></select></label>
       <label>Velocidade <select id="uvel"><option value="km/h">km/h</option><option value="mph">mph</option></select></label><label>Temperatura <select id="utemp"><option value="°C">°C</option><option value="°F">°F</option></select></label></div></div>
     <div class="cartao"><h3>Celular</h3><button id="bcelular">Usar no celular</button><div id="celular" hidden><p class="endereco" id="ecelular"></p><p class="ajuda">Abra este endereço no navegador do celular, no mesmo Wi-Fi. Depois, no menu do navegador, escolha Adicionar à tela inicial. Este computador precisa ficar ligado, com o TeleMatos aberto. Quem tiver o endereço pode ver e apagar suas voltas.</p><div class="linha"><button id="fcelular">Desligar o acesso pelo celular</button></div></div></div>
-    <div class="cartao" id="cencerrar"><h3>Programa</h3><p class="ajuda" style="margin:0">Fechar o navegador não para a gravação. Para parar, encerre aqui.</p><div class="linha"><button id="encerrar" class="perigo">Encerrar o TeleMatos</button></div></div>
+    <div class="cartao" id="cencerrar"><h3>Programa</h3><p class="ajuda" style="margin:0">Ao fechar esta página, o TeleMatos para por completo em alguns segundos. Se ela estiver aberta também no celular, só para quando você fechar lá. Para parar tudo agora, encerre aqui.</p><div class="linha"><button id="encerrar" class="perigo">Encerrar o TeleMatos</button></div></div>
   </div>
 </section>
 </main>
@@ -773,8 +773,12 @@ function chave(b){
   if(b.feitas!==feitas){feitas=b.feitas;if(jogo)recomendar().catch(x=>erro(x.message))}
 }
 const meu=f=>document.activeElement!==f;
+// Enquanto esta ligação existe, o programa sabe que a página está aberta.
+let presenca;
+const marcarPresenca=()=>{if(!presenca||presenca.readyState===2)presenca=new EventSource('/api/presenca')};
 async function vigiar(){
   try{
+    marcarPresenca();
     const e=await api('estado'),v=e.vivo;
     if(jogo!==e.jogo){
       if(jogo)for(const i of ['apista','acarro','atempo','apiloto'])$(i).value='';
