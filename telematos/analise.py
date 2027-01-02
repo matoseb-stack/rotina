@@ -82,7 +82,10 @@ def _em(eixo, valores, ponto):
 def _na_grade(v, grade, comprimento):
     # Cada volta cruza a chegada no seu tempo oficial, sem depender do último ponto medido.
     eixo = v["s"][:-1] + [max(comprimento, v["s"][-1])]
-    saida = {c: [round(_em(eixo, v[c], g), 1) for g in grade] for c in ("vel", "acel", "freio", "rpm")}
+    saida = {c: [round(_em(eixo, v[c], g), 1) for g in grade]
+             for c in ("vel", "acel", "freio", "rpm")}
+    for c in ("x", "z"):
+        saida[c] = [round(_em(eixo, v[c], g), 2) for g in grade]
     saida["marcha"] = [v["marcha"][min(bisect_right(eixo, g), len(eixo)) - 1] if g > 0 else v["marcha"][0]
                        for g in grade]
     saida["t"] = [_em(eixo, v["t"], g) for g in grade]
@@ -180,6 +183,27 @@ def _menos(x, y):
     return None if x is None or y is None else round(x - y)
 
 
+def _entre_linhas(ga, gb, mapa):
+    """Metros entre as duas linhas em cada ponto. Positivo: `a` está mais à direita, no sentido da volta."""
+    saida = []
+    for i in range(len(mapa)):
+        p, q = mapa[max(0, i - 1)], mapa[min(len(mapa) - 1, i + 1)]
+        dx, dz = q[0] - p[0], q[1] - p[1]
+        n = math.hypot(dx, dz) or 1
+        saida.append(round(((ga["z"][i] - gb["z"][i]) * dx - (ga["x"][i] - gb["x"][i]) * dz) / n, 2))
+    return saida
+
+
+def _setores(ta, tb, comprimento, grade):
+    """Três partes iguais da pista: os jogos não informam onde ficam os setores oficiais."""
+    saida, marcas = [], [0, comprimento / 3, comprimento * 2 / 3, comprimento]
+    for i, f in zip(marcas, marcas[1:]):
+        saida.append({"inicio": round(i, 1), "fim": round(f, 1),
+                      "a": round(_em(grade, ta, f) - _em(grade, ta, i) + (ta[0] if i == 0 else 0), 3),
+                      "b": round(_em(grade, tb, f) - _em(grade, tb, i) + (tb[0] if i == 0 else 0), 3)})
+    return saida
+
+
 def comparar(a, b, pista):
     """Compara a volta `a` com a referência `b`. Diferença positiva: `a` está perdendo tempo."""
     comprimento, grade = _grade(pista)
@@ -197,12 +221,13 @@ def comparar(a, b, pista):
             "solta": _menos(*(_solta(grade, g["freio"], i, ap, f) for g in (ga, gb))),
             "retoma": _menos(*(_retoma(grade, g["acel"], ap, f) for g in (ga, gb))),
         })
+    mapa = [[round(_em_lista(pista, g / PASSO, 0), 1), round(_em_lista(pista, g / PASSO, 1), 1)] for g in grade]
+    linhas, setores = _entre_linhas(ga, gb, mapa), _setores(ga["t"], gb["t"], comprimento, grade)
     for g in (ga, gb):
         g["t"] = [round(t, 3) for t in g["t"]]
     return {"s": [round(g, 1) for g in grade], "a": ga, "b": gb, "dif": [round(d, 3) for d in dif],
             "curvas": trechos, "comprimento": comprimento,
-            "mapa": [[round(_em_lista(pista, g / PASSO, 0), 1), round(_em_lista(pista, g / PASSO, 1), 1)]
-                     for g in grade]}
+            "mapa": mapa, "linha": linhas, "setores": setores}
 
 
 def _em_lista(pista, posicao, eixo):

@@ -185,6 +185,7 @@ class App:
         self.busca = {"buscando": False, "feitas": 0, "erro": None}
         self.trava_busca = threading.Lock()
         self.lidas = VoltasLidas(self.ao_ler_volta)
+        self.pista_agora = None
         self.f1 = None
         if simular:
             self.gt7 = Simulado(separador, self.engenheiro, self.ao_rival)
@@ -386,6 +387,7 @@ class App:
             ident = self.banco.salvar(volta)
             self.novas += 1
             self.erro = None
+            self.pista_agora = self.banco.pista_da_volta(ident)
         except Exception as e:  # a gravação não pode derrubar a recepção
             self.erro = f"Não consegui salvar a última volta: {e}"
             print(self.erro, file=sys.stderr)
@@ -425,6 +427,30 @@ class App:
                           "aviso": aviso},
                 "vivo": {"volta": p.volta, "vel": round(p.vel * 3.6), "marcha": p.marcha,
                          "na_pista": p.na_pista} if p else None}
+
+    def ao_vivo(self, conhecida):
+        """O que está acontecendo agora. O traçado só vai quando a página ainda não o tem."""
+        fonte = self.fonte
+        p = fonte.atual if fonte.recebendo() else None
+        if not p:
+            return {"eu": None, "carros": [], "pista": None}
+        f1 = fonte is self.f1
+        t = self.banco.tracado(None if f1 else self.pista_agora, p.nome_pista)
+        if t and min((x - p.x) ** 2 + (z - p.z) ** 2 for x, z in t[1][::4]) > 300 ** 2:
+            t = None                 # o piloto mudou de pista
+        e = self.engenheiro
+        saida = {"fonte": "F1" if f1 else "GT7", "pista": t and t[0],
+                 "nome_pista": p.nome_pista or (t and self.banco.nomes(t[0], p.carro)[0]),
+                 "nome_carro": p.nome_carro or self.banco.nomes(0, p.carro)[1] or f"Carro {p.carro}",
+                 "carros": self.f1.tradutor.vivo if f1 else [],
+                 "eu": {"x": round(p.x, 1), "z": round(p.z, 1), "vel": p.vel * 3.6, "marcha": p.marcha,
+                        "acel": round(p.acel), "freio": round(p.freio), "rpm": round(p.rpm), "volta": p.volta,
+                        "total": p.total, "combustivel": round(p.combustivel, 1), "ultima": max(0, p.ultima),
+                        "pneus": [round(x) for x in p.pneus], "agua": round(p.agua), "oleo": round(p.oleo),
+                        "na_pista": p.na_pista, "posicao": e.posicao}}
+        if t and t[0] != conhecida:
+            saida["tracado"] = [[round(x, 1), round(z, 1)] for x, z in t[1][::2]]
+        return saida
 
     def definir_ip(self, ip):
         if self.simular:
@@ -518,11 +544,13 @@ class Pedido(BaseHTTPRequestHandler):
             self._responder(200, json.dumps({
                 "name": "TeleMatos", "short_name": "TeleMatos", "lang": "pt-BR", "display": "standalone",
                 "start_url": f"/{self.app.codigo}" if self.remoto else "/", "scope": "/",
-                "background_color": "#000000", "theme_color": "#000000",
+                "background_color": "#f4f5f7", "theme_color": "#ffffff",
                 "icons": [{"src": "/icone.svg", "sizes": "any", "type": "image/svg+xml"}]}), "application/manifest+json")
         elif url.path == "/api/voltas":
             self._responder(200, {**banco.listar(self.app.jogo), "lidas": banco.listar_lidas(self.app.jogo),
                                   "extras": banco.extras(self.app.jogo), "preparos": banco.preparos()})
+        elif url.path == "/api/aovivo":
+            self._responder(200, self.app.ao_vivo(int(q.get("pista") or 0)))
         elif url.path == "/api/catalogo":
             self._responder(200, {"carros": sorted(catalogo.CARROS.values()), "pistas": catalogo.PISTAS,
                                   "pecas": catalogo.PECAS})
@@ -576,6 +604,14 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/manual":
             if not app.banco.definir_manual(int(d.get("id", 0)), bool(d.get("manual"))):
                 raise LookupError("carro não encontrado")
+        elif caminho == "/api/nota":
+            return self._responder(200, {"id": app.banco.anotar_ponto(
+                int(d.get("pista") or 0), float(d.get("s") or 0), str(d.get("texto", "")).strip()[:200])})
+        elif caminho == "/api/apagar-nota":
+            if not app.banco.apagar_nota(int(d.get("id", 0))):
+                raise LookupError("anotação não encontrada")
+        elif caminho == "/api/filtros":
+            app.banco.salvar_filtros(d.get("filtros"))
         elif caminho == "/api/adicionar":
             carro = app.banco.adicionar(app.jogo, d.get("tipo"), str(d.get("nome", "")).strip()[:80])
             return self._responder(200, {"carro": carro})

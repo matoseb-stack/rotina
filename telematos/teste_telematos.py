@@ -234,6 +234,18 @@ class DePontaAPonta(unittest.TestCase):
         self.assertEqual(self.pedir("/api/radio", {"duracao": 30, "voz": False}, **ok)[0], 200)
         self.assertEqual(self.pedir("/api/radio", {"duracao": -1}, **ok)[0], 400)
         self.assertEqual(self.banco.ajuste("duracao"), "30")
+        vivo = json.loads(self.pedir("/api/aovivo")[1])
+        self.assertEqual((vivo["pista"], len(vivo["tracado"]) > 100, vivo["carros"]), (1, True, []))
+        self.assertNotIn("tracado", json.loads(self.pedir("/api/aovivo?pista=1")[1]))    # só manda uma vez
+        nota = json.loads(self.pedir("/api/nota", {"pista": 1, "s": 250, "texto": " frear aqui "}, **ok)[1])["id"]
+        filtro = {"nome": "Rápidas", "campos": {"tmax": "1:30"}, "padrao": True}
+        self.assertEqual(self.pedir("/api/filtros", {"filtros": [filtro]}, **ok)[0], 200)
+        self.assertEqual(self.pedir("/api/filtros", {"filtros": "x"}, **ok)[0], 400)
+        d = json.loads(self.pedir("/api/voltas")[1])
+        self.assertEqual(([(n["s"], n["texto"]) for n in d["notas"]], d["filtros"]), ([(250, "frear aqui")], [filtro]))
+        self.assertGreater(d["comprimentos"]["1"], 1000)
+        self.assertEqual(self.pedir("/api/apagar-nota", {"id": nota}, **ok)[0], 200)
+        self.assertEqual(self.pedir("/api/nota", {"pista": 9, "s": 1, "texto": "x"}, **ok)[0], 404)
         self.assertEqual(self.pedir("/api/apagar", {"id": 1})[0], 403)        # sem o cabeçalho do app
         self.assertEqual(self.pedir("/", Host="malicioso.com")[0], 403)
         self.assertEqual(self.pedir("/api/apagar", {"id": 1}, **ok)[0], 200)

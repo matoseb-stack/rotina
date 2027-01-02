@@ -26,6 +26,8 @@ CREATE TABLE IF NOT EXISTS lida (id INTEGER PRIMARY KEY, quando INTEGER NOT NULL
 CREATE TABLE IF NOT EXISTS dica (jogo TEXT, pista TEXT, carro TEXT, quando INTEGER NOT NULL, dados TEXT NOT NULL,
   PRIMARY KEY (jogo, pista, carro));
 CREATE TABLE IF NOT EXISTS extra (id INTEGER PRIMARY KEY, jogo TEXT NOT NULL, tipo TEXT NOT NULL, nome TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS nota (id INTEGER PRIMARY KEY, pista INTEGER NOT NULL, s REAL NOT NULL, texto TEXT NOT NULL,
+  quando INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS preparo (id INTEGER PRIMARY KEY, carro INTEGER NOT NULL, nome TEXT NOT NULL,
   dados TEXT NOT NULL, em_uso INTEGER NOT NULL DEFAULT 0);
 CREATE INDEX IF NOT EXISTS volta_grupo ON volta (pista, carro, tempo_ms);
@@ -53,6 +55,7 @@ class Banco:
         if pasta:
             os.makedirs(pasta, exist_ok=True)
         self.trava = threading.RLock()
+        self.comprimentos = {}
         self.con = sqlite3.connect(caminho, check_same_thread=False)
         self.con.row_factory = sqlite3.Row
         self.con.execute("PRAGMA journal_mode=WAL")
@@ -317,6 +320,45 @@ class Banco:
                                 (_compactar(pontos), int(largada))).lastrowid
         return novo, [round(d, 1) for d in analise.projetar(am, pontos)[0]]
 
+    def tracado(self, pista=None, nome=None):
+        """(número, pontos) de uma pista, pelo número ou pelo nome que o F1 informa; ou None."""
+        with self.trava:
+            r = self._um("SELECT id,tracado FROM pista WHERE id=? OR (nome=? AND EXISTS (SELECT 1 FROM volta WHERE pista=pista.id AND "
+                         "carro>=?)) ORDER BY id DESC LIMIT 1", pista, nome, CARRO_F1)
+        return r and (r["id"], _abrir(r["tracado"]))
+
+    def pista_da_volta(self, ident):
+        with self.trava:
+            r = self._um("SELECT pista FROM volta WHERE id=?", ident)
+            return r and r[0]
+
+    def _comprimentos(self):
+        for r in self.con.execute("SELECT id,provisorio,tracado FROM pista").fetchall():
+            if self.comprimentos.get(r["id"], (None,))[0] != r["provisorio"]:
+                self.comprimentos[r["id"]] = r["provisorio"], round((len(_abrir(r["tracado"])) - 1) * analise.PASSO)
+        return {i: m for i, (_, m) in self.comprimentos.items()}
+
+    # ---------- anotações e filtros ----------
+
+    def anotar_ponto(self, pista, s, texto):
+        if not texto:
+            raise ValueError("escreva a anotação")
+        with self.trava, self.con:
+            if not self._um("SELECT 1 FROM pista WHERE id=?", pista):
+                raise LookupError("pista não encontrada")
+            return self.con.execute("INSERT INTO nota (pista,s,texto,quando) VALUES (?,?,?,?)",
+                                    (pista, max(0.0, s), texto, int(time.time()))).lastrowid
+
+    def apagar_nota(self, ident):
+        with self.trava, self.con:
+            return self.con.execute("DELETE FROM nota WHERE id=?", (ident,)).rowcount > 0
+
+    def salvar_filtros(self, filtros):
+        if not isinstance(filtros, list) or len(filtros) > 30 or not all(
+                isinstance(f, dict) and isinstance(f.get("nome"), str) and isinstance(f.get("campos"), dict) for f in filtros):
+            raise ValueError("filtros inválidos")
+        self.definir_ajuste("filtros", json.dumps(filtros, ensure_ascii=False))
+
     def _trocar_tracado(self, pista, pontos):
         self.con.execute("UPDATE pista SET tracado=?, provisorio=0 WHERE id=?", (_compactar(pontos), pista))
         for v in self.con.execute("SELECT id, dados FROM volta WHERE pista=?", (pista,)).fetchall():
@@ -335,6 +377,8 @@ class Banco:
                            self.con.execute("SELECT id,nome FROM pista")},
                 "carros": {r["id"]: r["nome"] or catalogo.carro(r["id"]) or f"Carro {r['id']}" for r in
                            self.con.execute("SELECT id,nome FROM carro")},
+                "comprimentos": self._comprimentos(), "filtros": json.loads(self.ajuste("filtros") or "[]"),
+                "notas": [dict(r) for r in self.con.execute("SELECT * FROM nota ORDER BY s")],
                 "manuais": [r["id"] for r in self.con.execute("SELECT id FROM carro WHERE manual=1")],
             }
 

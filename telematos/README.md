@@ -7,11 +7,13 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 - Grava sozinho cada volta completa: tempo, velocidade, acelerador, freio, marcha, giro e traçado.
 - Reconhece a pista pelo traçado. Você escolhe o nome uma vez.
 - No GT7, já sabe o nome de quase 600 carros e guarda as modificações de cada um.
-- Compara duas voltas metro a metro e mostra em que curva você ganhou ou perdeu tempo.
+- Compara até quatro voltas metro a metro, com o traçado de cada uma no mapa, e mostra em que curva você ganhou ou perdeu tempo.
 - Recomenda o que melhorar, com base nas suas voltas, nas de outros pilotos e, se você pedir, na internet.
 - Fala a língua do automobilismo: trail braking, ápice, retomada e ponta-taco.
 - Abre no celular, pelo Wi-Fi de casa.
-- Tem uma aba para cada jogo.
+- Filtra a lista por piloto, data, tempo, combustível e modificações, e guarda seus filtros.
+- Mostra recordes por pista e carro, sessões com média e consumo, e um painel ao vivo.
+- Tem uma aba para cada jogo, tema claro e escuro.
 - Exporta qualquer volta em CSV.
 - Tem um engenheiro de corrida que fala com você durante a prova.
 
@@ -41,13 +43,13 @@ Para atualizar, rode `git pull` na pasta e o `./instalar.sh` de novo. As voltas 
 
 1. Abra **TeleMatos** no menu de programas.
 2. Prepare o jogo:
-   - **Gran Turismo 7:** escreva o IP do PS5 no alto da página (no console: Configurações → Rede → Status da conexão).
+   - **Gran Turismo 7:** escreva o IP do PS5 em **Ajustes** (no console: Configurações → Rede → Status da conexão).
    - **F1:** nas configurações de telemetria do jogo, ligue a telemetria UDP e use o IP do computador, que aparece na
      página, a porta 20777 e a taxa de 60 Hz. O formato deve ser de 2023 a 2026.
    - **ACC e Assetto Corsa:** na aba do jogo, escreva a pista, o carro e o tempo de cada volta.
 3. Dirija. No GT7 e no F1, a volta aparece na lista quando você cruza a linha de chegada.
 
-Fechar o navegador não para a gravação: use o botão **Encerrar**.
+Fechar o navegador não para a gravação: use **Encerrar o TeleMatos**, em Ajustes.
 
 Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 
@@ -57,9 +59,30 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
 
+## As seções
+
+| Seção | O que tem |
+|---|---|
+| Início | última sessão, seus últimos 7 dias e a atividade recente |
+| Voltas | todas as voltas, com filtros. Clique em uma para analisar ou marque até quatro da mesma pista |
+| Análise | mapa com as linhas, distância entre elas, diferença de tempo, velocidade, pedais, marcha e giro |
+| Recomendações | o que melhorar na pista e no carro da volta aberta em Análise |
+| Recordes | seu melhor tempo em cada pista com cada carro |
+| Sessões | voltas seguidas, com média, variação e combustível por volta |
+| Ao vivo | mapa, seu carro e o engenheiro. No F1, também a classificação, os tempos e os pneus de todos |
+| Garagem | pistas, carros e modificações |
+| Ajustes | IP do PS5, engenheiro, celular, tema e unidades |
+
+Na Análise, arraste sobre um gráfico para aproximar e clique duas vezes para voltar. **Anotar na pista** guarda um
+lembrete num ponto do traçado. Os três setores são partes iguais da pista, e a faixa cinza do mapa é só um guia: os jogos
+não informam os setores oficiais nem as bordas.
+
+A organização das telas segue a do Garage61, mas o programa não tem ligação com ele: o código, o desenho e os textos são
+próprios. Ficam de fora as partes que dependem do servidor deles ou do iRacing, como equipes, banco público de voltas e rating.
+
 ## Pistas, carros e modificações
 
-Abra **Pistas, carros e modificações**, abaixo das recomendações.
+Ficam em **Garagem**.
 
 - **Adicionar pista ou carro:** em qualquer jogo. Serve para o que ainda não está na lista, como um carro recém-lançado.
 - **Modificações (só no GT7):** escolha o carro, preencha as peças e os ajustes que você instalou e clique em
@@ -71,7 +94,7 @@ podem diferir um pouco dos do jogo. O que faltar vai em "Outras peças e ajustes
 
 ## Recomendações
 
-Ficam no alto da página, para a pista e o carro escolhidos:
+Ficam em **Recomendações**, para a pista e o carro da volta aberta em Análise. No ACC e no Assetto Corsa, em **Voltas**:
 
 - **Das suas voltas:** compara até 8 voltas recentes com a melhor e mostra onde você perde mais tempo e o que fazer.
   É calculado no seu computador, de graça.
@@ -96,7 +119,7 @@ Anthropic o jogo, a pista, o carro, seu melhor tempo e as médias por curva. Con
 
 ## Voltas de outros pilotos
 
-- **Gran Turismo 7:** em **Importar volta de outro piloto**, abra o CSV que um amigo baixou no TeleMatos dele, ou o arquivo
+- **Gran Turismo 7:** em **Voltas**, clique em **Importar volta de outro piloto** e abra o CSV que um amigo baixou no TeleMatos dele, ou o arquivo
   JSON de uma volta do [TRACE](https://github.com/ransh2014/gt7telemtrace) ou do
   [GT7 Datalogger](https://github.com/jbhoorasingh/gt7-datalogger). O fantasma baixado do ranking do TRACE não serve:
   ele vem sem o traçado da pista.
@@ -108,7 +131,7 @@ Elas ficam na lista com o nome do piloto e nunca contam como a sua melhor volta.
 
 ## No celular
 
-Clique em **Usar no celular** e abra no celular o endereço que aparece. No menu do navegador, escolha "Adicionar à tela
+Em **Ajustes**, clique em **Usar no celular** e abra no celular o endereço que aparece. No menu do navegador, escolha "Adicionar à tela
 inicial". O computador precisa ficar ligado, com o TeleMatos aberto, e no mesmo Wi-Fi.
 Marque "Falar neste celular" para ouvir o engenheiro por ele, com a tela acesa.
 
@@ -126,9 +149,9 @@ As mensagens também aparecem na página. Para ouvir em voz alta:
 sudo apt-get install -y espeak-ng
 ```
 
-- **Corrida por tempo:** o jogo não informa a duração. Escreva os minutos na página. Em corrida por voltas, deixe 0.
+- **Corrida por tempo:** o jogo não informa a duração. Escreva os minutos em Ajustes. Em corrida por voltas, deixe 0.
 - **Limites de temperatura:** são estimativas, no topo de `engenheiro.py`. Ajuste e rode o `./instalar.sh` de novo.
-- **Só o resumo da volta:** desmarque "Curva a curva".
+- **Só o resumo da volta:** desmarque "Dicas curva a curva".
 - **Só texto:** desmarque "Falar em voz alta" ou use `--mudo`.
 
 Com `--ia`, a Claude escreve o comentário de cada volta e as dicas das curvas. Se ela falhar ou demorar, valem os textos
@@ -142,7 +165,7 @@ read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.l
 
 No F1, tudo isso vem da telemetria: não precisa de IA nem de fotos.
 
-No GT7, a telemetria não traz os adversários, e no ACC e no Assetto Corsa não há telemetria. Mas a imagem mostra a sua posição e as distâncias. Com **Ver a tela do PS5** marcado, no quadro do engenheiro, o
+No GT7, a telemetria não traz os adversários, e no ACC e no Assetto Corsa não há telemetria. Mas a imagem mostra a sua posição e as distâncias. Com **Ver a tela do PS5** marcado, em Ajustes, o
 [tela-ps5](../tela-ps5) tira fotos da tela e a Claude lê esses números. Abra o programa com a chave da API:
 
 ```bash
@@ -178,7 +201,7 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
   [gt7info](https://github.com/ddm999/gt7info), de Daniel Lee. Carro mais novo que a lista aparece só com o número.
 - O GT7 também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
 - Só um programa por vez pode receber a telemetria. Não use junto com o antigo `engenheiro.py`.
-- Não há um banco público de voltas, como no Garage61: as de outros pilotos vêm por arquivo ou pelo rival do F1.
+- Não há um banco público de voltas: as de outros pilotos vêm por arquivo ou pelo rival do F1.
 - A gravação do rival do F1 segue a especificação do jogo, mas ainda não foi testada com o jogo real.
 
 ## Testes

@@ -40,12 +40,23 @@ class Tecnica(unittest.TestCase):
 
         def volta(solta):
             m = list(range(0, 1001, 5))
-            return {"s": m, "t": [x / 30 for x in m], "vel": [60 + abs(x - 500) * 0.3 for x in m], "marcha": [3] * 201,
+            return {"s": m, "x": m, "z": [0.0] * 201, "t": [x / 30 for x in m], "vel": [60 + abs(x - 500) * 0.3 for x in m], "marcha": [3] * 201,
                     "rpm": [5000] * 201, "acel": [0 if 400 <= x < 520 else 100 for x in m],
                     # O toque leve em 700 m não é a freada da curva.
                     "freio": [80 if 400 <= x < solta else 15 if x == 700 else 0 for x in m]}
         (c,) = analise.comparar(volta(450), volta(490), pista)["curvas"]
         self.assertEqual((c["freada"], c["solta"], c["retoma"]), (0, -40, 0))
+
+    def test_distancia_entre_as_linhas_e_setores(self):
+        pista = [(i * 5.0, 0.0) for i in range(301)]             # indo para +x, a direita é +z, como no mapa
+
+        def volta(z, ritmo):
+            m = list(range(0, 1501, 5))
+            return {"s": m, "x": m, "z": [z] * 301, "t": [x * ritmo for x in m], "vel": [100] * 301, "marcha": [3] * 301,
+                    "rpm": [5000] * 301, "acel": [100] * 301, "freio": [0] * 301}
+        c = analise.comparar(volta(3.0, 0.02), volta(1.0, 0.03), pista)
+        self.assertEqual(set(c["linha"]), {2.0})
+        self.assertEqual([(s["inicio"], s["a"], s["b"]) for s in c["setores"]], [(0, 10, 15), (500, 10, 15), (1000, 10, 15)])
 
     def test_ponta_taco(self):
         d = {"t": [i / 20 for i in range(60)], "marcha": [4] * 20 + [0] * 2 + [3] * 18 + [2] * 20,

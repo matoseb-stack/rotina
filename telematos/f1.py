@@ -32,6 +32,8 @@ PISTAS = {
     29: "Jidá", 30: "Miami", 31: "Las Vegas", 32: "Catar", 39: "Silverstone invertida", 40: "Áustria invertida",
     41: "Zandvoort invertida"}
 
+PNEUS = {16: "Macio", 17: "Médio", 18: "Duro", 7: "Intermediário", 8: "Chuva"}
+
 Volta = namedtuple("Volta", "ultima frente_s lider_s posicao numero box invalida motorista resultado")
 
 
@@ -99,6 +101,8 @@ class TradutorF1:
         self.fantasma = Fantasma(self.ao_rival) if self.ao_rival else None
         self.formula = 0
         self.nomes = {}
+        self.vivo, self.proximo_vivo = [], 0.0   # todos os carros, para a página
+        self.pneus, self.feitas, self.trechos = {}, {}, {}
         self.combustivel = 0.0
         self.antes = None             # posições no último placar entregue
         self.posicao, self.desde = None, 0.0
@@ -141,6 +145,9 @@ class TradutorF1:
                 self.fantasma.oficial, = struct.unpack_from("<I", d, CABECALHO.size + 3 * tam - 22)
         elif tipo == SITUACAO:
             self.combustivel, = struct.unpack_from("<f", d, o + 5)
+            for i in range(fmt.carros):
+                o = CABECALHO.size + i * fmt.situacao
+                self.pneus[i] = PNEUS.get(d[o + 26]), d[o + 27]
         elif tipo in (MOVIMENTO, VOLTAS, CARRO):
             if quadro != self.quadro:
                 self.quadro, self.partes = quadro, {}
@@ -173,9 +180,39 @@ class TradutorF1:
         rival = v[CABECALHO.size + fmt.carros * fmt.volta + 1] if len(v) > CABECALHO.size + fmt.carros * fmt.volta + 1 else 255
         if self.fantasma and rival < fmt.carros and rival != eu and not self.corrida and not self.pausado:
             self._rival(fmt, m, c, v, eu, rival, p)
+        if not self.pausado and tempo >= self.proximo_vivo:
+            self.proximo_vivo = tempo + 0.5
+            self._ao_vivo(fmt, m, v, eu)
         if self.corrida and minha.resultado == CORRENDO and not self.pausado and tempo >= self.proximo:
             self._placar(fmt, v, eu, minha, tempo)
         return p
+
+    def _ao_vivo(self, fmt, m, v, eu):
+        carros = []
+        for i in range(fmt.carros):
+            w = ler_volta(v, fmt, i)
+            if w.posicao < 1 or w.resultado < CORRENDO:
+                continue
+            feitas = self.feitas.setdefault(i, [])
+            if w.ultima and (not feitas or feitas[-1] != [w.numero - 1, w.ultima]) and w.numero > 1:
+                if feitas and feitas[-1][0] == w.numero - 1:
+                    feitas[-1][1] = w.ultima     # o tempo oficial chega um pouco depois da virada
+                else:
+                    feitas.append([w.numero - 1, w.ultima])
+            pneu, idade = self.pneus.get(i, (None, 0))
+            trechos = self.trechos.setdefault(i, [])
+            if not trechos or trechos[-1]["pneu"] != pneu or idade < trechos[-1]["idade"]:
+                trechos.append({"pneu": pneu, "de": w.numero, "idade": idade})
+            trechos[-1].update(ate=w.numero, idade=idade)
+            x, _, z = struct.unpack_from("<3f", m, CABECALHO.size + i * fmt.movimento)
+            distancia, = struct.unpack_from("<f", v, CABECALHO.size + i * fmt.volta + fmt.distancia)
+            carros.append({"eu": i == eu, "pos": w.posicao, "nome": self.nomes.get(i) or ("Você" if i == eu else f"Carro {i + 1}"),
+                           "x": round(x, 1), "z": round(z, 1),
+                           "onde": round(distancia / self.comprimento % 1, 4) if self.comprimento else None,
+                           "volta": w.numero, "ultima": w.ultima, "melhor": min((t for _, t in feitas), default=0),
+                           "lider_s": w.lider_s, "frente_s": w.frente_s, "box": bool(w.box), "pneu": pneu, "idade": idade,
+                           "voltas": [list(f) for f in feitas], "trechos": [dict(t) for t in trechos]})
+        self.vivo = sorted(carros, key=lambda c: c["pos"])
 
     def _rival(self, fmt, m, c, v, eu, rival, p):
         meu, = struct.unpack_from("<I", v, CABECALHO.size + eu * fmt.volta + 4)
