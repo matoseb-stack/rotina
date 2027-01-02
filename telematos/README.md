@@ -1,12 +1,14 @@
 # TeleMatos
 
 Grava as voltas que você dá no PS5, deixa comparar uma com a outra, no estilo do Garage61, e fala com você na corrida.
-Roda no Linux, abre no navegador e guarda tudo no seu computador. Nada vai para a internet, a não ser que você ligue o `--ia`.
+Roda no Linux, abre no navegador e guarda tudo no seu computador. Nada vai para a internet, a não ser que você peça uma busca ou ligue o `--ia`.
 Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 
 - Grava sozinho cada volta completa: tempo, velocidade, acelerador, freio, marcha, giro e traçado.
 - Reconhece a pista pelo traçado. Você dá o nome uma vez.
 - Compara duas voltas metro a metro e mostra em que curva você ganhou ou perdeu tempo.
+- Recomenda o que melhorar, com base nas suas voltas e, se você pedir, na internet.
+- Tem uma aba para cada jogo.
 - Exporta qualquer volta em CSV.
 - Tem um engenheiro de corrida que fala com você durante a prova.
 
@@ -14,9 +16,11 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 
 | | Gran Turismo 7 | F1 23, 24, 25 e temporada 2026 | ACC e Assetto Corsa |
 |---|---|---|---|
-| De onde vêm os dados | telemetria | telemetria | imagem da tela |
+| De onde vêm os dados | telemetria | telemetria | você anota os tempos |
 | Gráficos, traçado e curva a curva | sim | sim | não |
-| Tempos de volta salvos | sim | sim | sim, com `--ia --ver-tela` |
+| Tempos de volta salvos | sozinho | sozinho | anotados na página |
+| Recomendações das suas voltas | curva a curva | curva a curva | só pela regularidade dos tempos |
+| Recomendações da internet | sim | sim | sim |
 | Posição e líder | com `--ia --ver-tela` | sim, com o nome dos pilotos | com `--ia --ver-tela` |
 
 Não encontramos telemetria do ACC e do Assetto Corsa no PS5: as que existem são só para PC.
@@ -36,8 +40,8 @@ Para atualizar, rode `git pull` na pasta e o `./instalar.sh` de novo. As voltas 
    - **Gran Turismo 7:** escreva o IP do PS5 no alto da página (no console: Configurações → Rede → Status da conexão).
    - **F1:** nas configurações de telemetria do jogo, ligue a telemetria UDP e use o IP do computador, que aparece na
      página, a porta 20777 e a taxa de 60 Hz. O formato deve ser de 2023 a 2026.
-   - **ACC e Assetto Corsa:** escolha o jogo no alto da página e veja "Ultrapassagens e líder", abaixo.
-3. Dirija. A volta aparece na lista quando você cruza a linha de chegada.
+   - **ACC e Assetto Corsa:** na aba do jogo, escreva a pista, o carro e o tempo de cada volta.
+3. Dirija. No GT7 e no F1, a volta aparece na lista quando você cruza a linha de chegada.
 
 Fechar o navegador não para a gravação: use o botão **Encerrar**.
 
@@ -48,6 +52,24 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 ```
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
+
+## Recomendações
+
+Ficam no alto da página, para a pista e o carro escolhidos:
+
+- **Das suas voltas:** compara até 8 voltas recentes com a melhor e mostra onde você perde mais tempo e o que fazer.
+  É calculado no seu computador, de graça.
+- **Da internet:** os links do YouTube e do Google são grátis. O botão **Buscar com a IA** pesquisa guias da pista e
+  ajustes do carro, resume e mostra as fontes. O resultado fica salvo.
+
+A busca com a IA precisa da chave da API, que não é gravada em arquivo:
+
+```bash
+read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos
+```
+
+Ela só acontece quando você clica. É paga: até 4 pesquisas (US$ 0,01 cada) mais o texto lido e escrito. Vão para a
+Anthropic o jogo, a pista, o carro, seu melhor tempo e as médias por curva. Confira as dicas nas fontes: a IA pode errar.
 
 ## Engenheiro de corrida
 
@@ -72,7 +94,7 @@ padrão. É pago por uso, e os números da volta são enviados à Anthropic. A c
 read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos --ia
 ```
 
-### Ultrapassagens e líder
+### Ultrapassagens e líder (leitura da tela, desligada)
 
 No F1, tudo isso vem da telemetria: não precisa de IA nem de fotos.
 
@@ -115,5 +137,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino
 ```

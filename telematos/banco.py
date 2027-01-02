@@ -20,9 +20,12 @@ CREATE TABLE IF NOT EXISTS volta (id INTEGER PRIMARY KEY, quando INTEGER NOT NUL
   numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL, vmax REAL NOT NULL, gasto REAL NOT NULL,
   largada INTEGER NOT NULL, dados BLOB NOT NULL, valida INTEGER NOT NULL DEFAULT 1);
 CREATE TABLE IF NOT EXISTS lida (id INTEGER PRIMARY KEY, quando INTEGER NOT NULL, jogo TEXT NOT NULL,
-  numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL);
+  numero INTEGER NOT NULL, tempo_ms INTEGER NOT NULL, pista TEXT, carro TEXT);
+CREATE TABLE IF NOT EXISTS dica (jogo TEXT, pista TEXT, carro TEXT, quando INTEGER NOT NULL, dados TEXT NOT NULL,
+  PRIMARY KEY (jogo, pista, carro));
 CREATE INDEX IF NOT EXISTS volta_grupo ON volta (pista, carro, tempo_ms);
 """
+CARRO_F1 = 1_000_000  # números a partir daqui são dos jogos de F1 (ver f1.py)
 CAMPOS = ("t", "x", "z", "vel", "acel", "freio", "marcha", "rpm")
 CASAS = (4, 2, 2, 1, 0, 0, None, 0)
 
@@ -51,7 +54,10 @@ class Banco:
         self.con.executescript(ESQUEMA)
         if "valida" not in [r["name"] for r in self.con.execute("PRAGMA table_info(volta)")]:  # banco antigo
             self.con.execute("ALTER TABLE volta ADD COLUMN valida INTEGER NOT NULL DEFAULT 1")
-            self.con.commit()
+        if "pista" not in [r["name"] for r in self.con.execute("PRAGMA table_info(lida)")]:
+            self.con.execute("ALTER TABLE lida ADD COLUMN pista TEXT")
+            self.con.execute("ALTER TABLE lida ADD COLUMN carro TEXT")
+        self.con.commit()
 
     def fechar(self):
         with self.trava:
@@ -105,16 +111,54 @@ class Banco:
                  round(vmax, 1), round(gasto, 2), int(volta["largada"]), _compactar(dados),
                  int(volta.get("valida", True)))).lastrowid
 
-    def salvar_lida(self, jogo, numero, tempo_ms):
-        """Tempo lido na imagem do jogo: sem traçado, não dá para comparar curva a curva."""
+    def salvar_lida(self, jogo, numero, tempo_ms, pista=None, carro=None):
+        """Só o tempo, sem telemetria: não dá para comparar curva a curva."""
         with self.trava, self.con:
-            self.con.execute("INSERT INTO lida (quando,jogo,numero,tempo_ms) VALUES (?,?,?,?)",
-                             (int(time.time()), jogo, numero, tempo_ms))
+            self.con.execute("INSERT INTO lida (quando,jogo,numero,tempo_ms,pista,carro) VALUES (?,?,?,?,?,?)",
+                             (int(time.time()), jogo, numero, tempo_ms, pista, carro))
 
     def listar_lidas(self, jogo):
         with self.trava:
             return [dict(r) for r in self.con.execute(
-                "SELECT quando,numero,tempo_ms FROM lida WHERE jogo=? ORDER BY id DESC LIMIT 500", (jogo,))]
+                "SELECT id,quando,numero,tempo_ms,pista,carro FROM lida WHERE jogo=? ORDER BY id DESC LIMIT 500",
+                (jogo,))]
+
+    def apagar_lida(self, ident):
+        with self.trava, self.con:
+            return self.con.execute("DELETE FROM lida WHERE id=?", (ident,)).rowcount > 0
+
+    # ---------- recomendações ----------
+
+    def para_treino(self, pista, carro, quantas):
+        """(melhor volta, outras recentes, traçado). Sem voltas, (None, [], None)."""
+        def abrir(r):
+            return {"numero": r["numero"], "tempo_ms": r["tempo_ms"], "dados": _abrir(r["dados"])}
+        with self.trava:
+            # Largada parada e volta inválida distorcem a comparação.
+            filtro = "FROM volta WHERE pista=? AND carro=? AND largada=0 AND valida=1"
+            m = self._um(f"SELECT * {filtro} ORDER BY tempo_ms LIMIT 1", pista, carro)
+            if not m:
+                return None, [], None
+            outras = self.con.execute(f"SELECT * {filtro} AND id<>? ORDER BY id DESC LIMIT ?",
+                                      (pista, carro, m["id"], quantas)).fetchall()
+            pontos = self._um("SELECT tracado FROM pista WHERE id=?", pista)[0]
+        return abrir(m), [abrir(r) for r in outras], _abrir(pontos)
+
+    def nomes(self, pista, carro):
+        """Os nomes que você deu, ou None em cada um que ainda não tem."""
+        with self.trava:
+            p, c = self._um("SELECT nome FROM pista WHERE id=?", pista), self._um("SELECT nome FROM carro WHERE id=?", carro)
+        return p and p[0], c and c[0]
+
+    def salvar_dicas(self, jogo, pista, carro, dicas):
+        with self.trava, self.con:
+            self.con.execute("INSERT OR REPLACE INTO dica VALUES (?,?,?,?,?)",
+                             (jogo, pista, carro, int(time.time()), json.dumps(dicas, ensure_ascii=False)))
+
+    def dicas(self, jogo, pista, carro):
+        with self.trava:
+            r = self._um("SELECT quando,dados FROM dica WHERE jogo=? AND pista=? AND carro=?", jogo, pista, carro)
+        return {"quando": r["quando"], "itens": json.loads(r["dados"])} if r else None
 
     def _achar_pista(self, am, largada):
         for r in self.con.execute("SELECT * FROM pista ORDER BY id DESC").fetchall():
@@ -143,11 +187,13 @@ class Banco:
             d["s"] = [round(x, 1) for x in analise.projetar(_amostras(d), pontos)[0]]
             self.con.execute("UPDATE volta SET dados=? WHERE id=?", (_compactar(d), v["id"]))
 
-    def listar(self):
+    def listar(self, jogo=None):
+        filtro = {"gt7": f"WHERE carro<{CARRO_F1}", "f1": f"WHERE carro>={CARRO_F1}", None: ""}.get(jogo, "WHERE 0")
         with self.trava:
             return {
                 "voltas": [dict(r) for r in self.con.execute(
-                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,valida FROM volta ORDER BY id DESC")],
+                    "SELECT id,quando,pista,carro,numero,tempo_ms,vmax,gasto,largada,valida FROM volta "
+                    + filtro + " ORDER BY id DESC")],
                 "pistas": {r["id"]: r["nome"] or f"Pista {r['id']}" for r in
                            self.con.execute("SELECT id,nome FROM pista")},
                 "carros": {r["id"]: r["nome"] or f"Carro {r['id']}" for r in

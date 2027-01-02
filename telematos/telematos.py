@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""TeleMatos: grava suas voltas no Gran Turismo 7 e no F1, compara uma com a outra e fala com você na corrida."""
+"""TeleMatos: grava suas voltas no Gran Turismo 7 e no F1, compara, recomenda e fala com você na corrida."""
 import argparse
 import json
 import os
@@ -22,12 +22,13 @@ from banco import Banco
 from engenheiro import Engenheiro, Voz, ia_do_ambiente
 from f1 import PORTA as PORTA_F1, ReceptorF1
 from olho import Olho, VoltasLidas, leitor, pasta_da_foto
+import treino
 from simulador import Piloto
 from telemetria import Receptor, Separador, ler
 
 PORTA = 8061
 AQUI = os.path.dirname(os.path.realpath(__file__))
-# No PS5 estes jogos não enviam telemetria: só dá para ler a imagem.
+# No PS5 estes jogos não enviam telemetria: os tempos são anotados na página.
 PELA_TELA = {"acc": "Assetto Corsa Competizione", "ac": "Assetto Corsa"}
 DADOS = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 
@@ -142,7 +143,12 @@ class App:
         self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
         self.engenheiro.ao_vivo = banco.ajuste("ao_vivo") != "0"
         self.olho = None
-        self.jogo = banco.ajuste("jogo") or "auto"
+        self.jogo = banco.ajuste("jogo")
+        if self.jogo not in treino.JOGOS:
+            self.jogo = "gt7"
+        self.chave = os.environ.get("ANTHROPIC_API_KEY", "").strip()
+        self.busca = {"buscando": False, "feitas": 0, "erro": None}
+        self.trava_busca = threading.Lock()
         self.lidas = VoltasLidas(self.ao_ler_volta)
         self.f1 = None
         if simular:
@@ -178,13 +184,68 @@ class App:
         self.engenheiro.volta(numero, tempo_ms, melhor_ms, anterior_ms=anterior_ms)
 
     def definir_jogo(self, jogo):
-        if jogo != "auto" and jogo not in PELA_TELA:
+        """A aba só escolhe o que a página mostra: a telemetria de qualquer jogo continua sendo gravada."""
+        if jogo not in treino.JOGOS:
             raise ValueError("jogo desconhecido")
         self.jogo = jogo
         self.banco.definir_ajuste("jogo", jogo)
-        self.lidas = VoltasLidas(self.ao_ler_volta)
-        self.engenheiro.ant = None
-        self.engenheiro._nova_corrida()
+        self.busca["erro"] = None
+        if self.olho:
+            self.lidas = VoltasLidas(self.ao_ler_volta)
+            self.engenheiro.ant = None
+            self.engenheiro._nova_corrida()
+
+    def anotar(self, d):
+        """Volta escrita à mão, para os jogos sem telemetria."""
+        if self.jogo not in PELA_TELA:
+            raise ValueError("neste jogo as voltas são gravadas sozinhas")
+        pista, carro = (str(d.get(c, "")).strip()[:80] for c in ("pista", "carro"))
+        if not pista or not carro:
+            raise ValueError("escreva a pista e o carro")
+        self.banco.salvar_lida(self.jogo, 0, treino.ler_tempo(d.get("tempo", "")), pista, carro)
+        self.novas += 1
+
+    def recomendar(self, pista, carro):
+        """(o que a página mostra, o que vai para a IA)."""
+        if self.jogo in PELA_TELA:
+            nomes = str(pista or "").strip()[:80], str(carro or "").strip()[:80]
+            tempos = [v["tempo_ms"] for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
+            locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
+            melhor = min(tempos, default=None)
+        else:
+            pista, carro = int(pista or 0), int(carro or 0)
+            nomes = self.banco.nomes(pista, carro)
+            m, outras, pontos = self.banco.para_treino(pista, carro, treino.VOLTAS)
+            locais = treino.das_voltas(m, outras, pontos) if m else {"itens": [], "curvas": []}
+            melhor = m and m["tempo_ms"]
+        mostrar = {"voltas": locais["itens"], "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
+                   "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
+        enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
+                  "melhor_volta": treino.relogio(melhor) if melhor else None,
+                  "curvas_em_media_contra_a_melhor_volta": locais["curvas"]}
+        return mostrar, enviar
+
+    def buscar(self, pista, carro):
+        """Pesquisa na internet em segundo plano. Só quando você clica: é pago."""
+        if not self.chave:
+            raise ValueError("para buscar na internet, abra o programa com a chave da API")
+        jogo, (_, dados) = self.jogo, self.recomendar(pista, carro)
+        if not dados["pista"] or not dados["carro"]:
+            raise ValueError("dê antes o nome da pista e do carro")
+        with self.trava_busca:
+            if self.busca["buscando"]:
+                raise ValueError("já há uma busca em andamento")
+            self.busca.update(buscando=True, erro=None)
+
+        def trabalhar():
+            erro = None
+            try:
+                self.banco.salvar_dicas(jogo, dados["pista"], dados["carro"], treino.da_internet(dados, self.chave))
+            except Exception as e:  # rede, limite, recusa, resposta estranha
+                erro = treino.explicar(e)
+                print(f"Busca na internet falhou: {type(e).__name__}: {e}", file=sys.stderr)
+            self.busca.update(buscando=False, erro=erro, feitas=self.busca["feitas"] + 1)
+        threading.Thread(target=trabalhar, daemon=True).start()
 
     def correndo(self):
         """Se vale a pena ler a tela agora."""
@@ -225,9 +286,10 @@ class App:
         p = fonte.atual if fonte.recebendo() else None
         aviso = self.olho and self.olho.aviso
         if self.jogo in PELA_TELA and not self.olho:
-            aviso = (f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5. Para ler a imagem do jogo, feche e abra "
-                     "pelo terminal com: telematos --ia --ver-tela")
-        return {"ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo, "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(), "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
+            aviso = f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5, então o engenheiro não fala nele."
+        return {"ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo,
+                "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
+                "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
                           "tem_voz": self.voz.comando is not None, "duracao": self.engenheiro.duracao_min,
@@ -321,9 +383,11 @@ class Pedido(BaseHTTPRequestHandler):
         elif url.path == "/api/estado":
             self._responder(200, self.app.estado())
         elif url.path == "/api/voltas":
-            self._responder(200, {**banco.listar(), "lidas": banco.listar_lidas(self.app.jogo)})
+            self._responder(200, {**banco.listar(self.app.jogo), "lidas": banco.listar_lidas(self.app.jogo)})
         elif url.path == "/api/comparar":
             self._responder(200, banco.comparar(int(q.get("a", 0)), int(q.get("b", 0))))
+        elif url.path == "/api/recomendar":
+            self._responder(200, self.app.recomendar(q.get("pista"), q.get("carro"))[0])
         elif url.path == "/api/csv":
             n = int(q.get("id", 0))
             self._responder(200, banco.csv(n), "text/csv",
@@ -349,6 +413,13 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/apagar":
             if not app.banco.apagar(int(d.get("id", 0))):
                 raise LookupError("volta não encontrada")
+        elif caminho == "/api/anotar":
+            app.anotar(d)
+        elif caminho == "/api/apagar-lida":
+            if not app.banco.apagar_lida(int(d.get("id", 0))):
+                raise LookupError("volta não encontrada")
+        elif caminho == "/api/buscar":
+            app.buscar(d.get("pista"), d.get("carro"))
         elif caminho == "/api/jogo":
             app.definir_jogo(str(d.get("jogo")))
         elif caminho == "/api/radio":

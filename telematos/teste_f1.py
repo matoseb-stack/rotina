@@ -205,7 +205,7 @@ class PelaTela(unittest.TestCase):
         with self.assertRaises(ValueError):
             app.definir_jogo("outro")
         app.definir_jogo("acc")
-        self.assertIn("--ver-tela", app.estado()["radio"]["aviso"])
+        self.assertIn("não envia telemetria", app.estado()["radio"]["aviso"])
         self.assertTrue(app.correndo())
         for _ in range(2):
             app.ao_ler_tela({"posicao": 4, "volta": 2, "ultima_volta_s": 105.327, "lider_s": 3.0})
