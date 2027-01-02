@@ -218,7 +218,10 @@ class DePontaAPonta(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(len(json.loads(self.pedir("/api/voltas")[1])["voltas"]), 2)
         self.assertEqual(self.pedir("/api/comparar?a=1&b=2")[0], 200)
-        falas = [m["texto"] for m in json.loads(self.pedir("/api/estado")[1])["radio"]["mensagens"]]
+        falas = []
+        while not any(f.startswith("Volta 2:") for f in falas) and time.time() < fim:  # o resumo sai logo depois
+            time.sleep(0.05)
+            falas = [m["texto"] for m in json.loads(self.pedir("/api/estado")[1])["radio"]["mensagens"]]
         self.assertTrue(any(f.startswith("Volta 1:") for f in falas) and any(f.startswith("Volta 2:") for f in falas))
         self.assertEqual(self.pedir("/api/comparar?a=1&b=99")[0], 404)
         self.assertEqual(self.pedir("/api/comparar?a=x")[0], 400)

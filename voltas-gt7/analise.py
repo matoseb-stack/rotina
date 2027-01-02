@@ -116,22 +116,39 @@ def _freada(grade, freio, inicio, apice):
     return None
 
 
-def comparar(a, b, pista):
-    """Compara a volta `a` com a referência `b`. Diferença positiva: `a` está perdendo tempo."""
+def _trechos(vel):
+    """(começo, ponto mais lento, fim) de cada curva, em índices da grade."""
+    apices = curvas(vel)
+    limites = [0]
+    for p, q in zip(apices, apices[1:]):
+        limites.append(max(range(p, q + 1), key=lambda i: vel[i]))
+    limites.append(len(vel) - 1)
+    return list(zip(limites, apices, limites[1:]))
+
+
+def _grade(pista):
     comprimento = (len(pista) - 1) * PASSO
     n = max(200, min(1200, int(comprimento / PASSO)))
-    grade = [comprimento * i / (n - 1) for i in range(n)]
+    return comprimento, [comprimento * i / (n - 1) for i in range(n)]
+
+
+def guia(v, pista):
+    """O que é preciso da volta de referência para acompanhar a próxima ao vivo."""
+    comprimento, grade = _grade(pista)
+    g = _na_grade(v, grade, comprimento)
+    return {"pista": pista, "s": grade, "t": g["t"], "curvas": [
+        {"inicio": grade[i], "apice": grade[ap], "fim": grade[f], "vmin": min(g["vel"][i:f + 1]),
+         "freada": _freada(grade, g["freio"], i, ap)} for i, ap, f in _trechos(g["vel"])]}
+
+
+def comparar(a, b, pista):
+    """Compara a volta `a` com a referência `b`. Diferença positiva: `a` está perdendo tempo."""
+    comprimento, grade = _grade(pista)
     ga, gb = _na_grade(a, grade, comprimento), _na_grade(b, grade, comprimento)
     dif = [x - y for x, y in zip(ga["t"], gb["t"])]
 
-    apices = curvas(gb["vel"])
-    limites = [0]
-    for p, q in zip(apices, apices[1:]):
-        limites.append(max(range(p, q + 1), key=lambda i: gb["vel"][i]))
-    limites.append(n - 1)
     trechos = []
-    for k, ap in enumerate(apices):
-        i, f = limites[k], limites[k + 1]
+    for k, (i, ap, f) in enumerate(_trechos(gb["vel"])):
         fa, fb = (_freada(grade, g["freio"], i, ap) for g in (ga, gb))
         trechos.append({
             "inicio": round(grade[i], 1), "apice": round(grade[ap], 1), "fim": round(grade[f], 1),

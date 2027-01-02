@@ -138,6 +138,26 @@ class Banco:
                          "AND o.id<v.id WHERE v.id=? ORDER BY o.tempo_ms LIMIT 1", ident)
             return (r["id"], r["tempo_ms"]) if r else None
 
+    def tempo_anterior(self, ident):
+        """Tempo da volta logo antes desta, se foi na mesma pista, com o mesmo carro e há pouco; senão, None."""
+        with self.trava:
+            r = self._um("SELECT o.tempo_ms FROM volta v JOIN volta o ON o.pista=v.pista AND o.carro=v.carro "
+                         "AND o.numero=v.numero-1 AND v.quando-o.quando<1800 WHERE v.id=? AND o.id<v.id "
+                         "ORDER BY o.id DESC LIMIT 1", ident)
+            return r["tempo_ms"] if r else None
+
+    def guia(self, ident):
+        """Melhor volta da pista e do carro desta volta, pronta para o acompanhamento ao vivo."""
+        with self.trava:
+            # Largada parada distorce o começo: só serve se não houver outra.
+            r = self._um("SELECT o.carro, o.largada, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
+                         "AND o.carro=v.carro JOIN pista p ON p.id=v.pista WHERE v.id=? "
+                         "ORDER BY o.largada, o.tempo_ms LIMIT 1", ident)
+            if not r:
+                raise LookupError("volta não encontrada")
+        return {**analise.guia(_abrir(r["dados"]), _abrir(r["tracado"])), "carro": r["carro"],
+                "largada": bool(r["largada"])}
+
     def comparar(self, a, b):
         with self.trava:
             va, vb = (self._um("SELECT pista,dados FROM volta WHERE id=?", i) for i in (a, b))

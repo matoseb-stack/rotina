@@ -1,6 +1,7 @@
 """Engenheiro de corrida: acompanha a telemetria e fala com o piloto em português.
 
-A telemetria não traz dados dos adversários, então ele nunca fala deles.
+A telemetria não traz dados dos adversários. Posição e distâncias só vêm da imagem do jogo (olho.py);
+sem ela, ele não fala do assunto.
 """
 import json
 import math
@@ -14,6 +15,8 @@ import time
 import urllib.request
 from collections import deque
 
+from guia import Guia, dica, motivo, num
+
 # Limites de temperatura, em graus. Ajuste depois de testar com o jogo.
 AGUA_MAX = 110
 OLEO_MAX = 130
@@ -26,13 +29,26 @@ URL_IA = "https://api.anthropic.com/v1/messages"
 ESPERA_IA = 12       # segundos; passou disto, vale o texto padrão
 INSTRUCAO = (
     "Você é o engenheiro de corrida do piloto e fala com ele pelo rádio, em português do Brasil. "
-    "Com os dados da volta, diga em uma ou duas frases curtas, no máximo 30 palavras, o que mais importa e o que "
-    "fazer na próxima volta. Use só os dados recebidos. Não há dados de adversários: não fale deles. "
+    "Com os dados da volta, escreva em 'fala' uma ou duas frases curtas, no máximo 30 palavras, com o que mais importa: "
+    "a comparação com as voltas anteriores e, se houver dados, a posição e a distância para o líder. "
+    "Em 'dicas', escreva para até 4 curvas em que ele mais perdeu o que fazer na próxima volta, no máximo 8 palavras, "
+    "sem o número da curva, como 'freie dez metros mais tarde'. freada_m negativa quer dizer que ele freou antes do "
+    "ponto da melhor volta. Use só os dados recebidos: o que estiver null é desconhecido, não fale dele. "
     "O texto vai para um sintetizador de voz: sem símbolos, listas ou formatação.")
+FORMATO = {"type": "object", "additionalProperties": False, "required": ["fala", "dicas"], "properties": {
+    "fala": {"type": "string"},
+    "dicas": {"type": "array", "items": {
+        "type": "object", "additionalProperties": False, "required": ["curva", "texto"],
+        "properties": {"curva": {"type": "integer"}, "texto": {"type": "string"}}}}}}
 
 
-def num(v, casas=1):
-    return f"{v:.{casas}f}".replace(".", ",")
+ORDINAIS = ("primeiro segundo terceiro quarto quinto sexto sétimo oitavo nono décimo "
+            "décimo-primeiro décimo-segundo décimo-terceiro décimo-quarto décimo-quinto décimo-sexto "
+            "décimo-sétimo décimo-oitavo décimo-nono vigésimo").split()
+
+
+def ordinal(n):
+    return ORDINAIS[n - 1] if n <= len(ORDINAIS) else f"posição {n}"
 
 
 def voltas_txt(n):
@@ -68,21 +84,21 @@ class Voz(threading.Thread):
             return ["spd-say", "-w", "-l", "pt-BR", "--"]
         return None
 
-    def dizer(self, texto, urgente=False):
+    def dizer(self, texto, urgente=False, validade=VALIDADE):
         with self.trava:
             self.ordem += 1
             self.historico.append({"n": self.ordem, "hora": int(time.time()), "texto": texto, "urgente": urgente})
             if self.ligada and self.comando:
-                self.fila.put((0 if urgente else 1, self.ordem, time.monotonic(), texto))
+                self.fila.put((0 if urgente else 1, self.ordem, time.monotonic() + validade, texto))
 
     def mensagens(self):
         with self.trava:
-            return list(self.historico)[-6:]
+            return list(self.historico)[-12:]
 
     def run(self):
         while True:
-            prioridade, _, quando, texto = self.fila.get()
-            if not self.ligada or (prioridade and time.monotonic() - quando > self.VALIDADE):
+            prioridade, _, ate, texto = self.fila.get()
+            if not self.ligada or (prioridade and time.monotonic() > ate):
                 continue
             try:
                 subprocess.run(self.comando + [texto], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
@@ -91,22 +107,31 @@ class Voz(threading.Thread):
                 print(f"A voz falhou: {e}", file=sys.stderr)
 
 
-def perguntar_ia(dados, chave):
-    """Pede à Claude o comentário da volta. Levanta exceção se não vier um texto aproveitável."""
-    corpo = {"model": MODELO, "max_tokens": 4000, "output_config": {"effort": "low"}, "system": INSTRUCAO,
-             "fallbacks": "default",
-             "messages": [{"role": "user", "content": json.dumps(dados, ensure_ascii=False)}]}
-    pedido = urllib.request.Request(URL_IA, json.dumps(corpo).encode(), {
-        "content-type": "application/json", "x-api-key": chave, "anthropic-version": "2026-10-21",
-        "anthropic-beta": "server-side-fallback-2026-07-01"})
+def pedir(chave, instrucao, conteudo, formato, modelo=MODELO):
+    """Chama a Claude e devolve o texto JSON. Levanta exceção se a resposta não veio inteira."""
+    corpo = {"model": modelo, "max_tokens": 4000, "system": instrucao,
+             "output_config": {"effort": "low", "format": {"type": "json_schema", "schema": formato}},
+             "messages": [{"role": "user", "content": conteudo}]}
+    cabecalhos = {"content-type": "application/json", "x-api-key": chave, "anthropic-version": "2026-10-21"}
+    if modelo == MODELO:  # se este recusar, outro modelo responde
+        corpo["fallbacks"] = "default"
+        cabecalhos["anthropic-beta"] = "server-side-fallback-2026-07-01"
+    pedido = urllib.request.Request(URL_IA, json.dumps(corpo).encode(), cabecalhos)
     with urllib.request.urlopen(pedido, timeout=ESPERA_IA) as r:
         resposta = json.load(r)
     if resposta.get("stop_reason") != "end_turn":
         raise ValueError(f"resposta incompleta ({resposta.get('stop_reason')})")
-    texto = " ".join("".join(b["text"] for b in resposta["content"] if b.get("type") == "text").split())
-    if not texto or len(texto) > 400:
+    return "".join(b["text"] for b in resposta["content"] if b.get("type") == "text")
+
+
+def perguntar_ia(dados, chave):
+    """Comentário da volta e dicas por curva: (fala, {curva: texto})."""
+    d = json.loads(pedir(chave, INSTRUCAO, json.dumps(dados, ensure_ascii=False), FORMATO))
+    fala = " ".join(d["fala"].split())
+    if not fala or len(fala) > 400:
         raise ValueError("resposta vazia ou longa demais")
-    return texto
+    dicas = {x["curva"]: " ".join(x["texto"].split()).rstrip(".") for x in d["dicas"]}
+    return fala, {n: t for n, t in dicas.items() if 0 < len(t) <= 80}
 
 
 class Engenheiro:
@@ -116,6 +141,8 @@ class Engenheiro:
         self.duracao_min = duracao_min  # corrida por tempo: o jogo não informa, o piloto digita
         self.ia_falhou = False
         self.quentes = {}
+        self.guia = None
+        self.ao_vivo = True             # comentar curva a curva
         self.ant = None
         self._nova_corrida()
 
@@ -126,6 +153,11 @@ class Engenheiro:
         self.tempos = deque(maxlen=3)
         self.reabasteceu = False
         self.avisou_falta = self.avisou_box = self.avisou_ultima = False
+        self.t_volta = None        # tempo ao cruzar a linha, para o acompanhamento ao vivo
+        self.numero = 0            # quantas voltas o engenheiro viu: a IA não pode trocar dica de outra volta
+        self.tela = {}             # última leitura da imagem do jogo
+        self.posicao = self.duvida = None
+        self.lider_na_linha = None
 
     # ---------- a cada pacote ----------
 
@@ -147,6 +179,15 @@ class Engenheiro:
             if p.volta == ant.volta + 1:
                 self._cruzou_a_linha(p)
         self._temperaturas(p)
+        self._curvas(p)
+
+    def _curvas(self, p):
+        g = self.guia
+        if not g or not self.ao_vivo or self.t_volta is None or p.carro != g.carro or p.id % 3:
+            return
+        fala = g.passo(self.tempo - self.t_volta, p)
+        if fala:
+            self.dizer(fala, False, 3)  # atrasada, já seria sobre outra curva
 
     def _media(self):
         return sum(self.consumos) / len(self.consumos) if self.consumos else 0.0
@@ -165,6 +206,9 @@ class Engenheiro:
         return None
 
     def _cruzou_a_linha(self, p):
+        self.t_volta = self.tempo
+        if self.guia:
+            self.guia.nova_volta()
         if self.inicio_volta:
             t, c = self.inicio_volta
             self.tempos.append(self.tempo - t)
@@ -218,11 +262,52 @@ class Engenheiro:
             elif valor < limite - FOLGA:
                 self.quentes.pop(nome, None)
 
+    # ---------- a cada leitura da tela ----------
+
+    def leitura(self, d):
+        """Posição e distâncias lidas na imagem do jogo. O que não estava visível vem como None."""
+        self.tela = d
+        nova = d.get("posicao")
+        if nova is None or nova == self.posicao:
+            self.duvida = None
+            return
+        antes = self.posicao
+        # Um salto grande pode ser leitura errada: espera a próxima foto confirmar.
+        if antes is not None and abs(nova - antes) > 2 and self.duvida != nova:
+            self.duvida = nova
+            return
+        self.posicao, self.duvida = nova, None
+        if antes is None:
+            self.dizer(f"Você está em {ordinal(nova)}.", False, 8)
+        elif nova == 1:
+            self.dizer("Você assumiu a liderança!", True)
+        else:
+            n = abs(nova - antes)
+            quantas = "uma posição" if n == 1 else f"{n} posições"
+            self.dizer(f"Você {'ganhou' if nova < antes else 'perdeu'} {quantas}. Agora em {ordinal(nova)}.", True)
+
+    def _lider(self):
+        """Frase sobre o líder ao fim da volta, e quanto a distância mudou desde a volta passada."""
+        agora = self.tela.get("lider_s") if self.posicao != 1 else None
+        antes, self.lider_na_linha = self.lider_na_linha, agora
+        if agora is None:
+            return "", None
+        mudou = None if antes is None else round(agora - antes, 1)
+        texto = f" Líder a {num(agora)} segundos"
+        if mudou:
+            texto += f", {num(abs(mudou))} {'mais longe' if mudou > 0 else 'mais perto'}"
+        return texto + ".", mudou
+
     # ---------- a cada volta salva ----------
 
-    def volta(self, numero, tempo_ms, melhor_ms=None, curvas=()):
-        """`melhor_ms`: melhor volta anterior. `curvas`: comparação com ela, vinda da análise."""
+    def volta(self, numero, tempo_ms, melhor_ms=None, curvas=(), anterior_ms=None, ref=None):
+        """`melhor_ms`: melhor volta anterior. `curvas`: comparação com ela. `anterior_ms`: a volta logo antes.
+        `ref`: referência para acompanhar a próxima volta ao vivo."""
+        self.numero += 1
+        if ref:
+            self.guia = Guia(ref, [(c["apice"], t) for c in curvas if (t := dica(c))])
         dif = None if melhor_ms is None else (tempo_ms - melhor_ms) / 1000
+        dif_ant = None if anterior_ms is None else (tempo_ms - anterior_ms) / 1000
         pior = max(enumerate(curvas, 1), key=lambda c: c[1]["dif"], default=None)
         pior = pior if pior and pior[1]["dif"] >= 0.05 else None
         texto = f"Volta {numero}: {tempo_falado(tempo_ms)}."
@@ -233,33 +318,39 @@ class Engenheiro:
                 texto += f" {num(dif, 3)} acima da melhor."
             else:
                 texto += " Igual à melhor."
+        if dif_ant and anterior_ms != melhor_ms:
+            texto += f" {num(abs(dif_ant), 3)} {'pior' if dif_ant > 0 else 'melhor'} que a anterior."
         if pior:
             n, c = pior
-            texto += f" Você perdeu mais na curva {n}, {num(c['dif'], 2)}."
-            if c["freada"] is not None and c["freada"] <= -10:
-                texto += f" Freou {-c['freada']} metros antes."
-            elif c["vmin_a"] < c["vmin_b"] - 2:
-                texto += f" Passou {round(c['vmin_b'] - c['vmin_a'])} por hora mais lento."
+            texto += f" Você perdeu mais na curva {n}, {num(c['dif'], 2)}." + motivo(c["freada"], c["vmin_a"], c["vmin_b"])
+        lider, mudou = self._lider()
+        texto += lider
         if not self.ia:
             self.dizer(texto)
             return
         p = self.ant
         da, faltam = (self.autonomia(p), self.restantes(p)) if p else (None, None)
         dados = {"volta": numero, "tempo": tempo_falado(tempo_ms), "diferenca_para_a_melhor_s": dif,
+                 "diferenca_para_a_anterior_s": dif_ant, "posicao": self.posicao, "carros": self.tela.get("carros"),
+                 "distancia_do_lider_s": self.lider_na_linha, "mudanca_da_distancia_do_lider_s": mudou,
                  "combustivel_da_para_voltas": None if da is None else round(da, 1), "voltas_restantes": faltam,
                  "curvas": [{"curva": n, "diferenca_s": c["dif"], "minima_kmh": c["vmin_a"],
-                             "minima_na_melhor_kmh": c["vmin_b"], "freada_m_depois_da_melhor": c["freada"]}
+                             "minima_na_melhor_kmh": c["vmin_b"], "freada_m": c["freada"]}
                             for n, c in enumerate(curvas, 1)]}
-        threading.Thread(target=self._comentar, args=(dados, texto), daemon=True).start()
+        apices = {n: c["apice"] for n, c in enumerate(curvas, 1)}
+        threading.Thread(target=self._comentar, args=(dados, texto, apices, self.numero, self.guia), daemon=True).start()
 
-    def _comentar(self, dados, padrao):
+    def _comentar(self, dados, padrao, apices, numero, guia):
         try:
-            self.dizer(self.ia(dados))
+            fala, dicas = self.ia(dados)
             self.ia_falhou = False
         except Exception as e:  # rede, limite, recusa: o rádio não pode ficar mudo
             self.ia_falhou = True
             print(f"A IA falhou, usando o texto padrão: {type(e).__name__}: {e}", file=sys.stderr)
-            self.dizer(padrao)
+            fala, dicas = padrao, {}
+        self.dizer(fala)
+        if dicas and guia and numero == self.numero and guia is self.guia:
+            guia.por_distancia([(apices[n], t) for n, t in dicas.items() if n in apices])
 
 
 def ia_do_ambiente():

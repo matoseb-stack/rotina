@@ -36,7 +36,9 @@ Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do P
 
 ## Engenheiro de corrida
 
-Ele avisa sobre combustível, última volta, temperaturas e, a cada volta, o tempo e a curva em que você mais perdeu.
+Ele avisa sobre combustível, última volta e temperaturas. A partir da segunda volta, acompanha curva a curva contra a
+sua melhor volta: antes da freada diz o que mudar ("Curva 6: freie uns 25 metros mais cedo") e depois da curva diz quanto
+você ganhou ou perdeu. No fim da volta, compara com a melhor e com a anterior.
 As mensagens também aparecem na página. Para ouvir em voz alta:
 
 ```bash
@@ -45,14 +47,32 @@ sudo apt-get install -y espeak-ng
 
 - **Corrida por tempo:** o jogo não informa a duração. Escreva os minutos na página. Em corrida por voltas, deixe 0.
 - **Limites de temperatura:** são estimativas, no topo de `engenheiro.py`. Ajuste e rode o `./instalar.sh` de novo.
+- **Só o resumo da volta:** desmarque "Curva a curva".
 - **Só texto:** desmarque "Falar em voz alta" ou use `--mudo`.
 
-Com `--ia`, a Claude escreve o comentário de cada volta. Se ela falhar ou demorar, vale o texto padrão. É pago por uso,
-e os números da volta são enviados à Anthropic. A chave não é gravada em arquivo: cole quando o terminal pedir.
+Com `--ia`, a Claude escreve o comentário de cada volta e as dicas das curvas. Se ela falhar ou demorar, valem os textos
+padrão. É pago por uso, e os números da volta são enviados à Anthropic. A chave não é gravada em arquivo: cole quando o terminal pedir.
 
 ```bash
 read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/voltas-gt7 --ia
 ```
+
+### Ultrapassagens e líder
+
+A telemetria do jogo não traz os adversários, mas a imagem mostra a sua posição e as distâncias. Com `--ver-tela`, o
+[tela-ps5](../tela-ps5) tira fotos da tela e a Claude lê esses números:
+
+```bash
+read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/voltas-gt7 --ia --ver-tela
+```
+
+Depois clique em **Ver tela do PS5** na página e deixe a janela aberta durante a corrida.
+
+- A leitura é feita a cada 8 segundos, então o aviso de posição chega com alguns segundos de atraso.
+- A distância do líder só é dita quando o jogo a mostra. O que não estiver na tela ele não fala.
+- Uma posição ganha pode ser ultrapassagem ou parada do adversário no box: ele diz só que você ganhou a posição.
+- As fotos da tela são enviadas à Anthropic, com o que estiver aparecendo nela. Só com o carro na pista.
+- São até 450 leituras pagas por hora. Com `--economica`, a leitura usa um modelo mais barato.
 
 ## Onde ficam os resultados
 

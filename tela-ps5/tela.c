@@ -10,6 +10,7 @@
 #include <chiaki/session.h>
 
 #include <SDL.h>
+#include <libavcodec/avcodec.h>
 #include <libavutil/hwcontext.h>
 
 #include <fcntl.h>
@@ -20,6 +21,7 @@
 #include <unistd.h>
 
 #define ATRASO_MAX_AUDIO_MS 150
+#define INTERVALO_FOTO_MS 2000
 
 enum { AVISO_QUADRO, AVISO_SENHA, AVISO_FIM };
 
@@ -44,6 +46,8 @@ typedef struct
 	uint32_t bytes_por_ms;
 	uint32_t evento;
 	SDL_atomic_t quadro_pendente;
+	const char *foto; // onde salvar uma foto da tela de tempos em tempos, ou NULL
+	uint32_t foto_ms;
 } Tela;
 
 // Mostra um erro. Aberto pelo menu não há terminal: aí vai numa janela.
@@ -282,6 +286,72 @@ static void desenhar(Tela *t)
 	SDL_RenderPresent(t->pincel);
 }
 
+/* ---------- foto da tela, para o Voltas GT7 ler a posição ---------- */
+
+static bool gravar(const char *caminho, const AVPacket *jpeg)
+{
+	char novo[1024];
+	if((size_t)snprintf(novo, sizeof(novo), "%s.novo", caminho) >= sizeof(novo))
+		return false;
+	int fd = open(novo, O_WRONLY | O_CREAT | O_TRUNC, 0600); // só o dono lê
+	if(fd < 0)
+		return false;
+	bool ok = write(fd, jpeg->data, jpeg->size) == jpeg->size;
+	ok = close(fd) == 0 && ok;
+	return ok && rename(novo, caminho) == 0; // quem lê nunca vê uma foto pela metade
+}
+
+// O vídeo usa 16-235 no brilho e 16-240 na cor; o JPEG usa 0-255.
+static uint8_t ampliar(int v, int meio, int faixa)
+{
+	v = meio ? (v - 128) * 255 / faixa + 128 : (v - 16) * 255 / faixa;
+	return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+}
+
+static bool fotografar(const char *caminho, const AVFrame *q)
+{
+	bool ok = false, nv12 = q->format == AV_PIX_FMT_NV12;
+	const AVCodec *codec = avcodec_find_encoder(AV_CODEC_ID_MJPEG);
+	AVCodecContext *ctx = codec ? avcodec_alloc_context3(codec) : NULL;
+	AVFrame *f = av_frame_alloc();
+	AVPacket *pacote = av_packet_alloc();
+	if(!ctx || !f || !pacote)
+		goto fim;
+	ctx->width = f->width = q->width;
+	ctx->height = f->height = q->height;
+	ctx->pix_fmt = AV_PIX_FMT_YUVJ420P;
+	f->format = AV_PIX_FMT_YUVJ420P;
+	ctx->color_range = f->color_range = AVCOL_RANGE_JPEG;
+	ctx->time_base = (AVRational){ 1, 1 };
+	ctx->flags |= AV_CODEC_FLAG_QSCALE;
+	ctx->global_quality = f->quality = FF_QP2LAMBDA * 4;
+	if(avcodec_open2(ctx, codec, NULL) < 0 || av_frame_get_buffer(f, 0) < 0)
+		goto fim;
+
+	uint8_t brilho[256], cor[256];
+	bool cheio = q->format == AV_PIX_FMT_YUVJ420P || q->color_range == AVCOL_RANGE_JPEG;
+	for(int i = 0; i < 256; i++)
+	{
+		brilho[i] = cheio ? i : ampliar(i, 0, 219);
+		cor[i] = cheio ? i : ampliar(i, 1, 224);
+	}
+	for(int y = 0; y < q->height; y++)
+		for(int x = 0; x < q->width; x++)
+			f->data[0][y * f->linesize[0] + x] = brilho[q->data[0][y * q->linesize[0] + x]];
+	for(int y = 0; y < (q->height + 1) / 2; y++)
+		for(int x = 0; x < (q->width + 1) / 2; x++)
+			for(int c = 1; c <= 2; c++)
+				f->data[c][y * f->linesize[c] + x] = cor[nv12 ? q->data[1][y * q->linesize[1] + x * 2 + c - 1]
+					: q->data[c][y * q->linesize[c] + x]];
+
+	ok = avcodec_send_frame(ctx, f) >= 0 && avcodec_receive_packet(ctx, pacote) >= 0 && gravar(caminho, pacote);
+fim:
+	av_packet_free(&pacote);
+	av_frame_free(&f);
+	avcodec_free_context(&ctx);
+	return ok;
+}
+
 static bool mostrar(Tela *t, AVFrame *q)
 {
 	if(q->format == t->video.hw_pix_fmt)
@@ -321,6 +391,16 @@ static bool mostrar(Tela *t, AVFrame *q)
 	if(r != 0)
 		return false;
 	desenhar(t);
+	if(t->foto && (!t->foto_ms || SDL_GetTicks() - t->foto_ms >= INTERVALO_FOTO_MS))
+	{
+		static bool avisou;
+		t->foto_ms = SDL_GetTicks();
+		if(!fotografar(t->foto, q) && !avisou)
+		{
+			avisou = true;
+			fprintf(stderr, "Não consegui salvar a foto da tela em %s\n", t->foto);
+		}
+	}
 	return true;
 }
 
@@ -434,11 +514,12 @@ static int laco(Tela *t)
 	return 1;
 }
 
-static int assistir(ChiakiLog *log, const Pareamento *p, bool hd, bool fps30, bool mudo)
+static int assistir(ChiakiLog *log, const Pareamento *p, bool hd, bool fps30, bool mudo, const char *foto)
 {
 	static Tela t; // zerada
 	int saida = 1;
 	t.log = *log;
+	t.foto = foto;
 
 	ChiakiConnectInfo info = { 0 };
 	info.ps5 = true;
@@ -513,6 +594,7 @@ static int ajuda(int codigo)
 		"  --720        720p em vez de 1080p (mais leve)\n"
 		"  --30         30 quadros por segundo em vez de 60 (mais leve)\n"
 		"  --mudo       sem som\n"
+		"  --foto ARQ   salva em ARQ uma foto da tela a cada 2 segundos (para o Voltas GT7)\n"
 		"  --detalhes   mostra o registro da conexão\n"
 		"\n"
 		"Teclas: F ou F11 = tela cheia, Esc ou Q = sair\n");
@@ -522,7 +604,7 @@ static int ajuda(int codigo)
 int main(int argc, char **argv)
 {
 	Pareamento p = { 0 };
-	const char *ip = NULL;
+	const char *ip = NULL, *foto = NULL;
 	bool hd = false, fps30 = false, mudo = false, detalhes = false;
 	bool pareando = argc > 1 && !strcmp(argv[1], "parear");
 
@@ -534,6 +616,8 @@ int main(int argc, char **argv)
 			return ajuda(2);
 		else if(!strcmp(argv[i], "--ip") && i + 1 < argc)
 			ip = argv[++i];
+		else if(!strcmp(argv[i], "--foto") && i + 1 < argc)
+			foto = argv[++i];
 		else if(!strcmp(argv[i], "--720"))
 			hd = true;
 		else if(!strcmp(argv[i], "--30"))
@@ -563,5 +647,5 @@ int main(int argc, char **argv)
 	}
 	if(ip)
 		snprintf(p.ip, sizeof(p.ip), "%s", ip);
-	return assistir(&log, &p, hd, fps30, mudo);
+	return assistir(&log, &p, hd, fps30, mudo, foto);
 }

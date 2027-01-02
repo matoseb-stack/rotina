@@ -8,8 +8,11 @@ import unittest
 from unittest import mock
 
 import engenheiro
+import olho
+from banco import Banco
 from engenheiro import Engenheiro, Voz
-from telemetria import Pacote
+from simulador import Piloto
+from telemetria import Pacote, Separador, ler
 
 
 class Corrida:
@@ -17,7 +20,7 @@ class Corrida:
 
     def __init__(self, total=0, combustivel=50.0, **k):
         self.falas = []
-        self.eng = Engenheiro(lambda t, u=False: self.falas.append((t, u)), **k)
+        self.eng = Engenheiro(lambda t, u=False, v=0: self.falas.append((t, u)), **k)
         self.id, self.total, self.comb = 0, total, combustivel
         self.extra = {}
 
@@ -109,8 +112,8 @@ class Falas(unittest.TestCase):
         c.passo(1, agua=90), c.passo(1, agua=120)
         self.assertEqual(len(c.falas), 2)
 
-    CURVAS = [{"dif": 0.02, "vmin_a": 100, "vmin_b": 101, "freada": 0},
-              {"dif": 0.31, "vmin_a": 80, "vmin_b": 90, "freada": -25}]
+    CURVAS = [{"apice": 300, "dif": 0.02, "vmin_a": 100, "vmin_b": 101, "freada": 0},
+              {"apice": 900, "dif": 0.31, "vmin_a": 80, "vmin_b": 90, "freada": -25}]
 
     def test_resumo_da_volta(self):
         c = Corrida()
@@ -130,7 +133,7 @@ class Falas(unittest.TestCase):
         return c.textos()
 
     def test_ia_fala_no_lugar_do_padrao_e_falha_volta_ao_padrao(self):
-        c = Corrida(ia=lambda d: f"Curva {d['curvas'][1]['curva']}, freie depois.")
+        c = Corrida(ia=lambda d: (f"Curva {d['curvas'][1]['curva']}, freie depois.", {}))
         c.eng.volta(2, 77000, 76617, self.CURVAS)
         self.assertEqual(self.esperar(c), ["Curva 2, freie depois."])
 
@@ -147,12 +150,14 @@ class Falas(unittest.TestCase):
             r = {"stop_reason": motivo, "content": [{"type": "thinking", "thinking": ""},
                                                     {"type": "text", "text": texto}]}
             return mock.patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(r).encode()))
-        with responder("end_turn", " Boa\nvolta. ") as abrir:
-            self.assertEqual(engenheiro.perguntar_ia({"volta": 1}, "k"), "Boa volta.")
+        bom = json.dumps({"fala": " Boa\nvolta. ", "dicas": [{"curva": 2, "texto": "freie mais tarde."},
+                                                            {"curva": 3, "texto": "x" * 200}]})
+        with responder("end_turn", bom) as abrir:
+            self.assertEqual(engenheiro.perguntar_ia({"volta": 1}, "k"), ("Boa volta.", {2: "freie mais tarde"}))
         pedido = abrir.call_args[0][0]
         self.assertEqual(pedido.get_header("X-api-key"), "k")
-        self.assertEqual(json.loads(pedido.data)["output_config"], {"effort": "low"})
-        for motivo, texto in (("refusal", "x"), ("max_tokens", "x"), ("end_turn", " ")):
+        self.assertEqual(json.loads(pedido.data)["output_config"]["effort"], "low")
+        for motivo, texto in (("refusal", bom), ("max_tokens", bom), ("end_turn", "x"), ("end_turn", '{"fala": " ", "dicas": []}')):
             with responder(motivo, texto), self.assertRaises(ValueError):
                 engenheiro.perguntar_ia({}, "k")
 
@@ -169,6 +174,113 @@ class Falas(unittest.TestCase):
             v.ligada = False
             v.dizer("calado")
             self.assertEqual(v.mensagens()[-1]["texto"], "calado")
+
+
+class NaPista(unittest.TestCase):
+    def test_posicao_so_fala_quando_muda_e_confirma_salto(self):
+        c = Corrida()
+        for pos in (8, 8, None, 7, 9, 2, 9, 2, 2, 1):
+            c.eng.leitura({"posicao": pos})
+        self.assertEqual(c.textos(), [
+            "Você está em oitavo.", "Você ganhou uma posição. Agora em sétimo.",
+            "Você perdeu 2 posições. Agora em nono.", "Você ganhou 7 posições. Agora em segundo.",
+            "Você assumiu a liderança!"])
+
+    def test_lider_e_volta_anterior_no_resumo(self):
+        c = Corrida()
+        c.eng.leitura({"posicao": 3, "lider_s": 5.0})
+        c.eng.volta(1, 77000)
+        c.eng.leitura({"posicao": 3, "lider_s": 4.2})
+        c.eng.volta(2, 76800, 76000, anterior_ms=77000)
+        c.eng.leitura({"posicao": 3, "lider_s": None})
+        c.eng.volta(3, 76800)
+        self.assertEqual(c.textos()[1:], [
+            "Volta 1: 1 minuto e 17,000. Líder a 5,0 segundos.",
+            "Volta 2: 1 minuto e 16,800. 0,800 acima da melhor. 0,200 melhor que a anterior. "
+            "Líder a 4,2 segundos, 0,8 mais perto.",
+            "Volta 3: 1 minuto e 16,800."])
+
+    def test_curva_a_curva_bate_com_a_analise(self):
+        """Dirige voltas inteiras e confere o que foi dito contra a comparação feita depois."""
+        with tempfile.TemporaryDirectory() as d:
+            banco, falas, comparou = Banco(os.path.join(d, "v.db")), [], []
+            eng = Engenheiro(lambda t, u=False, v=0: falas.append(t))
+
+            def completa(v):
+                ident = banco.salvar(v)
+                melhor = banco.melhor_antes(ident)
+                curvas = banco.comparar(ident, melhor[0])["curvas"] if melhor else ()
+                comparou.append((list(falas), curvas))
+                falas.clear()
+                eng.volta(v["numero"], v["tempo_ms"], melhor and melhor[1], curvas, ref=banco.guia(ident))
+                falas.clear()
+            sep, piloto = Separador(completa), Piloto()
+            for n in range(1, 6):
+                for dados in piloto.volta(n):
+                    p = ler(dados)
+                    eng.receber(p)
+                    sep.receber(p)
+            banco.fechar()
+        vistas = 0
+        for ditas, curvas in comparou[1:]:
+            for f in ditas:
+                n = int(f.split(":")[0].split()[1])
+                if "perdeu" in f or "ganhou" in f:
+                    valor = float(f.split("perdeu " if "perdeu" in f else "ganhou ")[1].split(". ")[0].rstrip(".")
+                                  .replace(",", ".")) * (1 if "perdeu" in f else -1)
+                    self.assertAlmostEqual(valor, curvas[n - 1]["dif"], delta=0.2, msg=f)  # é dito antes do fim da reta
+                    vistas += 1
+        self.assertGreater(vistas, 3)
+        self.assertTrue(any("freie" in f or "leve" in f for ditas, _ in comparou for f in ditas))
+
+    def test_fora_da_pista_cala(self):
+        ref = {"carro": 1, "largada": False, "pista": [(i * 5.0, 0.0) for i in range(200)], "s": [0, 995],
+               "t": [0, 20], "curvas": [{"inicio": 0, "apice": 300, "fim": 500, "vmin": 80, "freada": 250}]}
+        g = engenheiro.Guia(ref)
+        p = Corrida()
+        base = dict(id=0, y=0, rpm=0, combustivel=1, volta=1, ultima=0, na_pista=True, pausado=False, carregando=False,
+                    marcha=3, acel=0, freio=0, carro=1, total=0, agua=0, oleo=0, pneus=(0,) * 4, vel=50)
+        g.passo(1, Pacote(x=50, z=500, **base))
+        self.assertTrue(g.perdido)
+        self.assertIsNone(g.passo(30, Pacote(x=600, z=0, **base)))
+
+
+class Tela(unittest.TestCase):
+    def test_leitura_absurda_vira_none(self):
+        self.assertEqual(olho.conferir({"posicao": 17, "carros": 16, "lider_s": -4.2, "frente_s": 9999, "atras_s": "1"}),
+                         {"posicao": None, "carros": 16, "lider_s": 4.2, "frente_s": None, "atras_s": None})
+
+    def test_pedido_da_foto(self):
+        r = {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(
+            {"posicao": 3, "carros": 16, "lider_s": None, "frente_s": None, "atras_s": None})}]}
+        for economico in (False, True):
+            with mock.patch("urllib.request.urlopen", return_value=io.BytesIO(json.dumps(r).encode())) as abrir:
+                self.assertEqual(olho.leitor("k", economico)(b"jpg")["posicao"], 3)
+            corpo = json.loads(abrir.call_args[0][0].data)
+            self.assertEqual(("fallbacks" in corpo, corpo["messages"][0]["content"][0]["source"]["data"]),
+                             (not economico, "anBn"))
+
+    def test_so_le_correndo_e_com_foto_nova(self):
+        with tempfile.TemporaryDirectory() as d, mock.patch("sys.stderr", io.StringIO()):
+            foto, lidas, correndo = os.path.join(d, "f.jpg"), [], [False]
+            ler_foto = mock.Mock(return_value={"posicao": 2})
+            o = olho.Olho(foto, ler_foto, lambda: correndo[0], lidas.append)
+            o.olhar()
+            self.assertIsNone(o.aviso)
+            correndo[0] = True
+            o.olhar()
+            self.assertIn("abra a tela", o.aviso)
+            with open(foto, "wb") as f:
+                f.write(b"x")
+            self.assertEqual(o.olhar(), olho.INTERVALO)
+            o.olhar()                                  # mesma foto: não paga de novo
+            self.assertEqual((ler_foto.call_count, lidas, o.aviso), (1, [{"posicao": 2}], None))
+            os.utime(foto, (time.time() - 5,) * 2)
+            ler_foto.side_effect = OSError("sem rede")
+            self.assertGreater(o.olhar(), olho.INTERVALO)
+            os.utime(foto, (time.time() - 60,) * 2)
+            o.olhar()
+            self.assertIn("abra a tela", o.aviso)
 
 
 if __name__ == "__main__":

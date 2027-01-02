@@ -9,7 +9,7 @@ python3 -c 'import sys, sqlite3; sys.exit(sys.version_info < (3, 9))' 2>/dev/nul
 DADOS="${XDG_DATA_HOME:-$HOME/.local/share}"
 APP="$DADOS/voltas-gt7/app"
 mkdir -p "$APP" "$DADOS/applications" "$HOME/.local/bin"
-install -m644 analise.py banco.py engenheiro.py simulador.py telemetria.py pagina.html icone.svg "$APP/"
+install -m644 analise.py banco.py engenheiro.py guia.py olho.py simulador.py telemetria.py pagina.html icone.svg "$APP/"
 install -m755 voltas.py "$APP/"
 ln -sfn "$APP/voltas.py" "$HOME/.local/bin/voltas-gt7"
 cat > "$DADOS/applications/voltas-gt7.desktop" <<FIM

@@ -76,6 +76,7 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 #erro{grid-column:1/-1;color:var(--ruim);width:100%;margin:0}
 #erro:empty{display:none}
 #radio{border-top:1px solid var(--linha);padding:10px 16px 12px}
+#posicao{font-weight:400;color:var(--fraca);font-size:13px;margin-left:6px}
 #radio h2{font-size:15px;margin:0 0 6px}
 #falas{list-style:none;margin:0 0 8px;padding:0;max-height:150px;overflow:auto;font-size:14px}
 #falas li{padding:3px 0}#falas time{color:var(--fraca);font-size:13px;margin-right:6px}#falas .u{font-weight:600}
@@ -102,8 +103,9 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
     <select id="ordem" aria-label="Ordem"><option value="recentes">Mais recentes primeiro</option><option value="rapidas">Mais rápidas primeiro</option></select>
   </div>
   <div id="lista"><table><thead><tr><th>Volta</th><th class="n">Tempo</th><th class="n">Para a melhor</th><th>Comparar</th></tr></thead><tbody></tbody></table></div>
-  <section id="radio"><h2>Engenheiro</h2><ul id="falas" aria-live="polite"></ul>
+  <section id="radio"><h2>Engenheiro <span id="posicao"></span></h2><ul id="falas" aria-live="polite"></ul>
     <div class="opcoes"><label><input type="checkbox" id="voz"> Falar em voz alta</label>
+      <label title="Dicas antes da freada e o resultado de cada curva."><input type="checkbox" id="aovivo"> Curva a curva</label>
       <label title="Só para corridas por tempo. Zero desliga.">Corrida por tempo: <input type="number" id="duracao" min="0" max="1440"> min</label></div>
     <p class="ajuda" id="avisoradio"></p></section>
 </aside>
@@ -282,8 +284,10 @@ function radio(r){
   if(u!==fala){fala=u;$('falas').replaceChildren(...r.mensagens.length?r.mensagens.slice().reverse().map(m=>el('li',{className:m.urgente?'u':''},
     el('time',{textContent:new Date(m.hora*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}),m.texto)):[el('li',{textContent:'Em silêncio até você entrar na pista.'})])}
   $('voz').checked=r.voz&&r.tem_voz;$('voz').disabled=!r.tem_voz;
+  $('aovivo').checked=r.ao_vivo;
+  $('posicao').textContent=r.posicao?`${r.posicao}º${r.carros?' de '+r.carros:''}${r.lider!=null&&r.posicao>1?` · líder a ${r.lider.toFixed(1).replace('.',',')} s`:''}`:'';
   if(meu($('duracao')))$('duracao').value=r.duracao;
-  $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, instale: sudo apt-get install -y espeak-ng',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.')].filter(Boolean).join(' ');
+  $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, instale: sudo apt-get install -y espeak-ng',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.'),r.aviso].filter(Boolean).join(' ');
 }
 const meu=f=>document.activeElement!==f;
 async function vigiar(){
@@ -302,6 +306,7 @@ async function vigiar(){
 $('ip').oninput=()=>{$('ip').dataset.sujo=1};
 $('fip').onsubmit=tentar(async()=>{await api('ip',{ip:$('ip').value});delete $('ip').dataset.sujo;$('ip').blur()});
 $('voz').onchange=tentar(()=>api('radio',{voz:$('voz').checked}));
+$('aovivo').onchange=tentar(()=>api('radio',{ao_vivo:$('aovivo').checked}));
 $('duracao').onchange=tentar(()=>api('radio',{duracao:+$('duracao').value}));
 $('pista').onchange=tentar(async()=>{$('carro').value='todos';filtros();a=b=null;fixa=false;await escolher()});
 $('carro').onchange=tentar(async()=>{a=b=null;fixa=false;await escolher()});

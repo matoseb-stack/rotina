@@ -18,6 +18,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from banco import Banco
 from engenheiro import Engenheiro, Voz, ia_do_ambiente
+from olho import Olho, leitor, pasta_da_foto
 from simulador import Piloto
 from telemetria import Receptor, Separador, ler
 
@@ -64,6 +65,10 @@ class Simulado(threading.Thread):
         for n in range(1, 7):
             for d in piloto.volta(n, grid=3 if n == 1 else 0):
                 self.separador.receber(ler(d))
+        # Posições de mentira, para ouvir como o engenheiro fala delas.
+        corrida = [(8, 9.4), (7, 8.8), (7, 8.1), (6, 7.0), (7, 7.5), (6, 6.2), (5, 5.1), (4, 4.0), (3, 2.6), (2, 0.9),
+                   (1, None)]
+        passos = 0
         self.pronto = True  # as primeiras voltas só enchem a lista, sem falar
         while True:
             n += 1
@@ -71,6 +76,10 @@ class Simulado(threading.Thread):
                 self.atual = ler(d)
                 self.engenheiro.receber(self.atual)
                 self.separador.receber(self.atual)
+                if passos % 1500 == 300:
+                    pos, lider = corrida[min(passos // 1500, len(corrida) - 1)]
+                    self.engenheiro.leitura({"posicao": pos, "carros": 12, "lider_s": lider})
+                passos += 1
                 time.sleep(1 / 60)
 
 
@@ -87,7 +96,7 @@ class Ponte:
 
 
 class App:
-    def __init__(self, banco, simular=False, ia=None, mudo=False, **portas):
+    def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, **portas):
         self.banco = banco
         self.simular = simular
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
@@ -96,12 +105,30 @@ class App:
         self.voz = Voz(not mudo and banco.ajuste("voz") != "0")
         self.voz.start()
         self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
+        self.engenheiro.ao_vivo = banco.ajuste("ao_vivo") != "0"
+        self.olho = None
         if simular:
             self.fonte = Simulado(separador, self.engenheiro)
         else:
             self.fonte = Receptor(Ponte(separador, self.engenheiro), **portas)
             self.fonte.ip = banco.ajuste("ip") or ip_da_tela()
+        if ler_tela and not simular:
+            self.foto = os.path.join(pasta_da_foto(), "tela.jpg")
+            os.makedirs(os.path.dirname(self.foto), mode=0o700, exist_ok=True)
+            self.olho = Olho(self.foto, ler_tela, self.correndo, self.engenheiro.leitura)
+            self.olho.start()
         self.fonte.start()
+
+    def correndo(self):
+        p = self.fonte.atual if self.fonte.recebendo() else None
+        return bool(p and p.na_pista and not p.pausado and not p.carregando and p.volta >= 1)
+
+    def fechar(self):
+        if self.olho:
+            try:
+                os.unlink(self.foto)
+            except OSError:
+                pass
 
     def ao_completar(self, volta):
         try:
@@ -117,7 +144,8 @@ class App:
         try:
             melhor = self.banco.melhor_antes(ident)
             curvas = self.banco.comparar(ident, melhor[0])["curvas"] if melhor and not volta["largada"] else ()
-            self.engenheiro.volta(volta["numero"], volta["tempo_ms"], melhor and melhor[1], curvas)
+            self.engenheiro.volta(volta["numero"], volta["tempo_ms"], melhor and melhor[1], curvas,
+                                  self.banco.tempo_anterior(ident), self.banco.guia(ident))
         except Exception as e:
             print(f"O engenheiro não conseguiu comentar a volta: {e}", file=sys.stderr)
 
@@ -127,7 +155,10 @@ class App:
                 "erro": self.erro or self.fonte.erro, "tela": achar_tela() is not None,
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
                           "tem_voz": self.voz.comando is not None, "duracao": self.engenheiro.duracao_min,
-                          "ia": self.engenheiro.ia is not None, "ia_falhou": self.engenheiro.ia_falhou},
+                          "ia": self.engenheiro.ia is not None, "ia_falhou": self.engenheiro.ia_falhou,
+                          "ao_vivo": self.engenheiro.ao_vivo, "posicao": self.engenheiro.posicao,
+                          "carros": self.engenheiro.tela.get("carros"), "lider": self.engenheiro.tela.get("lider_s"),
+                          "aviso": self.olho and self.olho.aviso},
                 "vivo": {"volta": p.volta, "vel": round(p.vel * 3.6), "marcha": p.marcha,
                          "na_pista": p.na_pista} if p else None}
 
@@ -145,6 +176,9 @@ class App:
             raise ValueError("a duração vai de 0 a 1440 minutos")
         self.voz.ligada = bool(d.get("voz", self.voz.ligada))
         self.engenheiro.duracao_min = duracao
+        if "ao_vivo" in d:
+            self.engenheiro.ao_vivo = bool(d["ao_vivo"])
+            self.banco.definir_ajuste("ao_vivo", "1" if d["ao_vivo"] else "0")
         if "voz" in d:  # --mudo vale só para esta vez
             self.banco.definir_ajuste("voz", "1" if self.voz.ligada else "0")
         self.banco.definir_ajuste("duracao", str(duracao))
@@ -153,7 +187,13 @@ class App:
         programa = achar_tela()
         if not programa:
             raise ValueError("o tela-ps5 não está instalado")
-        filho = subprocess.Popen([programa], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
+        comando = [programa]
+        if self.olho:
+            ajuda = subprocess.run([programa, "--help"], capture_output=True, text=True, timeout=10).stdout
+            if "--foto" not in ajuda:
+                raise ValueError("o tela-ps5 instalado é antigo: rode de novo o instalar.sh dele")
+            comando += ["--720", "--foto", self.foto]  # 720p basta para ler os números e pesa menos
+        filho = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, start_new_session=True)
         threading.Thread(target=filho.wait, daemon=True).start()
 
@@ -257,6 +297,9 @@ def main():
     arg.add_argument("ip", nargs="?", help="endereço do PS5 (fica salvo)")
     arg.add_argument("--simular", action="store_true", help="demonstração sem PS5, sem mexer nas suas voltas")
     arg.add_argument("--ia", action="store_true", help="comentário da Claude a cada volta (usa ANTHROPIC_API_KEY)")
+    arg.add_argument("--ver-tela", action="store_true",
+                     help="com --ia: lê a posição e a distância do líder na imagem do jogo (precisa do tela-ps5)")
+    arg.add_argument("--economica", action="store_true", help="com --ver-tela: lê a tela com um modelo mais barato")
     arg.add_argument("--mudo", action="store_true", help="engenheiro só em texto")
     arg.add_argument("--sem-navegador", action="store_true", help="não abre o navegador")
     arg.add_argument("--porta", type=int, default=PORTA, help=f"porta da página (padrão {PORTA})")
@@ -266,6 +309,11 @@ def main():
     ia = ia_do_ambiente() if op.ia else None
     if op.ia and not ia:
         arg.error("--ia precisa da variável ANTHROPIC_API_KEY neste terminal")
+    if op.ver_tela and not ia:
+        arg.error("--ver-tela precisa do --ia")
+    if op.ver_tela and not achar_tela():
+        arg.error("--ver-tela precisa do tela-ps5 instalado")
+    ler_tela = leitor(os.environ["ANTHROPIC_API_KEY"].strip(), op.economica) if op.ver_tela else None
     endereco = f"http://127.0.0.1:{op.porta}/"
 
     try:
@@ -282,7 +330,7 @@ def main():
     temp = tempfile.TemporaryDirectory() if op.simular else None
     banco = Banco(os.path.join(temp.name if temp else os.path.join(DADOS, "voltas-gt7"), "voltas.db"))
     try:
-        app = App(banco, op.simular, ia, op.mudo)
+        app = App(banco, op.simular, ia, op.mudo, ler_tela)
     except OSError:
         sys.exit("A porta da telemetria (33740) está ocupada. Feche o outro programa que lê o GT7.")
     if op.ip and not op.simular:
@@ -300,6 +348,7 @@ def main():
     except KeyboardInterrupt:
         pass
     servidor.server_close()
+    app.fechar()
     banco.fechar()
     if temp:
         temp.cleanup()
