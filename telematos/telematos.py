@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """TeleMatos: grava suas voltas no Gran Turismo 7 e no F1, compara, recomenda e fala com você na corrida."""
 import argparse
+import hashlib
 import json
 import os
 import shutil
@@ -24,10 +25,26 @@ from f1 import PORTA as PORTA_F1, ReceptorF1
 from olho import Olho, VoltasLidas, leitor, pasta_da_foto
 import treino
 from simulador import Piloto
-from telemetria import Receptor, Separador, ler
+from telemetria import PORTA_LOCAL as PORTA_GT7, Receptor, Separador, ler
 
 PORTA = 8061
 AQUI = os.path.dirname(os.path.realpath(__file__))
+# Lida uma vez só: atualizar o programa com ele aberto não pode tirar a página do ar.
+with open(os.path.join(AQUI, "pagina.html"), encoding="utf-8") as _f:
+    PAGINA = _f.read()
+
+
+def _versao():
+    """Muda quando qualquer arquivo do programa muda."""
+    h = hashlib.sha256()
+    for nome in sorted(os.listdir(AQUI)):
+        if nome.endswith((".py", ".html")):
+            with open(os.path.join(AQUI, nome), "rb") as f:
+                h.update(f.read())
+    return h.hexdigest()[:12]
+
+
+VERSAO = _versao()
 # No PS5 estes jogos não enviam telemetria: os tempos são anotados na página.
 PELA_TELA = {"acc": "Assetto Corsa Competizione", "ac": "Assetto Corsa"}
 DADOS = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
@@ -287,7 +304,7 @@ class App:
         aviso = self.olho and self.olho.aviso
         if self.jogo in PELA_TELA and not self.olho:
             aviso = f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5, então o engenheiro não fala nele."
-        return {"ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo,
+        return {"versao": VERSAO, "ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo,
                 "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
@@ -378,8 +395,7 @@ class Pedido(BaseHTTPRequestHandler):
         q = {k: v[0] for k, v in urllib.parse.parse_qs(url.query).items()}
         banco = self.app.banco
         if url.path == "/":
-            with open(os.path.join(AQUI, "pagina.html"), encoding="utf-8") as f:
-                self._responder(200, f.read(), "text/html")
+            self._responder(200, PAGINA, "text/html")
         elif url.path == "/api/estado":
             self._responder(200, self.app.estado())
         elif url.path == "/api/voltas":
@@ -434,11 +450,38 @@ class Pedido(BaseHTTPRequestHandler):
 
 
 def ja_aberto(porta):
+    """A versão do TeleMatos que está nesta porta ("antiga" se ela não informa), ou None."""
     try:
         with urllib.request.urlopen(f"http://127.0.0.1:{porta}/api/estado", timeout=2) as r:
-            return "novas" in json.load(r)
-    except (OSError, ValueError):
-        return False
+            e = json.load(r)
+            return e.get("versao", "antiga") if "novas" in e else None
+    except (OSError, ValueError, AttributeError):
+        return None
+
+
+def abrir_servidor(porta):
+    return ThreadingHTTPServer(("127.0.0.1", porta), Pedido)
+
+
+def substituir(porta):
+    """Encerra a versão anterior, que ficou aberta durante a atualização, e assume a porta dela."""
+    pedido = urllib.request.Request(f"http://127.0.0.1:{porta}/api/encerrar", b"{}", {"X-Voltas": "1"})
+    try:
+        urllib.request.urlopen(pedido, timeout=5).close()
+    except OSError:
+        pass                 # pode fechar antes de responder
+    servidor, fim = None, time.monotonic() + 10
+    while time.monotonic() < fim:
+        try:
+            servidor = servidor or abrir_servidor(porta)
+            # As portas da telemetria só ficam livres quando o outro programa termina de vez.
+            for p in (PORTA_GT7, PORTA_F1):
+                with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+                    s.bind(("0.0.0.0", p))
+            break
+        except OSError:
+            time.sleep(0.2)
+    return servidor
 
 
 def main():
@@ -466,14 +509,20 @@ def main():
     endereco = f"http://127.0.0.1:{op.porta}/"
 
     try:
-        servidor = ThreadingHTTPServer(("127.0.0.1", op.porta), Pedido)
+        servidor = abrir_servidor(op.porta)
     except OSError:
-        if not ja_aberto(op.porta):
+        aberta = ja_aberto(op.porta)
+        if not aberta:
             sys.exit(f"A porta {op.porta} está ocupada. Tente: telematos --porta {op.porta + 1}")
-        print("O TeleMatos já está aberto em", endereco)
-        if not op.sem_navegador:
-            webbrowser.open(endereco)
-        return
+        if aberta == VERSAO:
+            print("O TeleMatos já está aberto em", endereco)
+            if not op.sem_navegador:
+                webbrowser.open(endereco)
+            return
+        print("Fechando a versão anterior, que ainda estava aberta…", flush=True)
+        servidor = substituir(op.porta)
+        if not servidor:
+            sys.exit("A versão anterior não fechou. Reinicie o computador e abra de novo.")
     servidor.daemon_threads = True
 
     temp = tempfile.TemporaryDirectory() if op.simular else None
