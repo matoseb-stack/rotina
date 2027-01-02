@@ -20,7 +20,9 @@ class Garagem(unittest.TestCase):
 
     def test_catalogo(self):
         self.assertGreater(len(catalogo.CARROS), 500)
-        self.assertIn("Suzuka Circuit", catalogo.PISTAS)
+        for nome in ("Suzuka Circuit", "SUGO International Racing Course", "Autumn Ring - Grand Prix Reverse"):
+            self.assertIn(nome, catalogo.PISTAS)
+        self.assertEqual(len(catalogo.PISTAS), len(set(catalogo.PISTAS)))
         codigos = [c for _, pecas in catalogo.PECAS for c, *_ in pecas]
         self.assertEqual(len(codigos), len(set(codigos)))
         self.assertEqual(catalogo.conferir({"pneu_d": " Corrida: macio ", "pp": "", "inventada": "x"}),
@@ -63,6 +65,14 @@ class Garagem(unittest.TestCase):
         self.b.usar_preparo(carro, 0)
         self.assertIsNone(self.b.preparo_em_uso(carro))
         self.assertTrue(primeira)
+
+    def test_prepara_carro_sem_voltas(self):
+        ident = next(iter(catalogo.CARROS))
+        self.b.salvar_preparo(0, ident, "Pista", {"pp": "700"})
+        self.assertEqual(self.b.preparo_em_uso(ident)["nome"], "Pista")
+        self.assertEqual(self.b.listar("gt7")["carros"][ident], catalogo.carro(ident))
+        with self.assertRaises(LookupError):
+            self.b.salvar_preparo(0, 999_998, "Não existe", {"pp": "700"})
 
     def test_carro_novo_leva_as_modificacoes_ao_numero_do_jogo(self):
         novo = self.b.adicionar("gt7", "carro", "Carro que saiu ontem")

@@ -82,7 +82,8 @@ próprios. Ficam de fora as partes que dependem do servidor deles ou do iRacing,
 
 ## Pistas, carros e modificações
 
-Ficam em **Garagem**.
+Ficam em **Garagem**. No GT7, a lista já traz 597 carros e 133 traçados de pista, contando os invertidos, até a versão
+1.73 do jogo (dezembro de 2026). Em **Voltas**, todos aparecem nas listas de escolha.
 
 - **Adicionar pista ou carro:** em qualquer jogo. Serve para o que ainda não está na lista, como um carro recém-lançado.
 - **Modificações (só no GT7):** escolha o carro, preencha as peças e os ajustes que você instalou e clique em
@@ -198,7 +199,7 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 - Ainda não foi testado com um PS5 real. O protocolo do GT7 não é oficial e pode mudar com atualizações.
 - Só voltas inteiras são salvas. Entrar no meio, reiniciar ou perder a rede por mais de meio segundo descarta a volta.
 - O GT7 não informa a pista, só o número do carro. Os nomes dos carros e das pistas vêm do
-  [gt7info](https://github.com/ddm999/gt7info), de Daniel Lee. Carro mais novo que a lista aparece só com o número.
+  [gt7info](https://github.com/ddm999/gt7info), de Daniel Lee; SUGO e Autumn Ring foram incluídas à mão. Carro mais novo que a lista aparece só com o número.
 - O GT7 também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
 - Só um programa por vez pode receber a telemetria. Não use junto com o antigo `engenheiro.py`.
 - Não há um banco público de voltas: as de outros pilotos vêm por arquivo ou pelo rival do F1.

@@ -141,6 +141,8 @@ class Banco:
             raise ValueError("preencha pelo menos uma modificação")
         nome = nome or "Modificado"
         with self.trava, self.con:
+            if carro in catalogo.CARROS:            # dá para preparar o carro antes da primeira volta
+                self.con.execute("INSERT OR IGNORE INTO carro (id) VALUES (?)", (carro,))
             if carro >= CARRO_F1 or not self._um("SELECT 1 FROM carro WHERE id=?", carro):
                 raise LookupError("carro não encontrado")
             if ident:

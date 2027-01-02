@@ -552,7 +552,7 @@ class Pedido(BaseHTTPRequestHandler):
         elif url.path == "/api/aovivo":
             self._responder(200, self.app.ao_vivo(int(q.get("pista") or 0)))
         elif url.path == "/api/catalogo":
-            self._responder(200, {"carros": sorted(catalogo.CARROS.values()), "pistas": catalogo.PISTAS,
+            self._responder(200, {"carros": sorted(catalogo.CARROS.items(), key=lambda c: c[1].casefold()), "pistas": catalogo.PISTAS,
                                   "pecas": catalogo.PECAS})
         elif url.path == "/api/comparar":
             self._responder(200, banco.comparar(int(q.get("a", 0)), int(q.get("b", 0))))

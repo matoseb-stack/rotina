@@ -1,6 +1,7 @@
 """Nomes dos carros e pistas do GT7 e as peças da oficina.
 
-catalogo.json vem do gt7info, de Daniel Lee (github.com/ddm999/gt7info, licença MIT-0).
+catalogo.json vem do gt7info, de Daniel Lee (github.com/ddm999/gt7info, licença MIT-0), até a versão 1.73.
+SUGO e Autumn Ring, que faltavam lá, foram incluídas à mão a partir das notas das versões 1.72 e 1.73.
 """
 import json
 import os

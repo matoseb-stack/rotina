@@ -87,7 +87,7 @@ code{display:block;overflow:auto;white-space:pre;padding:10px;background:var(--g
 .pecas{display:grid;grid-template-columns:repeat(auto-fill,minmax(210px,1fr));gap:8px 12px}
 .pecas label{font-size:13px}.pecas input,.pecas select{display:block;width:100%}
 dialog{border:1px solid var(--linha);border-radius:10px;background:var(--papel);color:var(--tinta);padding:20px;width:min(460px,92vw)}
-dialog::backdrop{background:#0008}dialog h2{font-size:17px;margin-bottom:12px}dialog input:not([type=checkbox]){width:100%}
+dialog::backdrop{background:#0008}dialog h2{font-size:17px;margin-bottom:12px}dialog input:not([type=checkbox]){width:100%}#fpista,#fcarro{display:flex;gap:8px}#ilista{width:100%;margin-top:8px;height:auto;background-image:none}#lpistas{columns:3 240px;margin:8px 0 0;padding-left:18px}
 #falas{list-style:none;margin:0;padding:0;max-height:260px;overflow:auto}#falas li{padding:6px 0;border-bottom:1px solid var(--linha)}
 #falas time{color:var(--fraca);font-size:12px;margin-right:8px}#falas .u{font-weight:600}
 .opcoes{display:grid;gap:8px;justify-items:start}.opcoes input[type=number]{width:80px}
@@ -114,7 +114,7 @@ details>summary{cursor:pointer;font-weight:600}
   <p id="erro" role="alert"></p>
 </header>
 <main>
-<dialog id="dnome"><form method="dialog"><h2></h2><input id="inome" maxlength="200" autocomplete="off" aria-label="Texto"><label id="lpadrao" class="linha" hidden><input type="checkbox" id="padrao"> Usar sempre ao abrir</label><div class="linha"><button value="ok" class="forte">Salvar</button><button value="" formnovalidate>Cancelar</button></div></form></dialog>
+<dialog id="dnome"><form method="dialog"><h2></h2><input id="inome" maxlength="200" autocomplete="off" aria-label="Texto"><select id="ilista" size="8" aria-label="Escolha na lista" hidden></select><label id="lpadrao" class="linha" hidden><input type="checkbox" id="padrao"> Usar sempre ao abrir</label><div class="linha"><button value="ok" class="forte">Salvar</button><button value="" formnovalidate>Cancelar</button></div></form></dialog>
 <datalist id="catpistas"></datalist><datalist id="catcarros"></datalist>
 
 <section id="v-inicio" hidden>
@@ -211,6 +211,7 @@ details>summary{cursor:pointer;font-weight:600}
   <div id="garagem"><div class="cab"><h2 id="tgaragem"></h2></div><div class="painel">
     <div class="linha"><form id="fpista"><input id="npista" list="catpistas" placeholder="Nome da pista" aria-label="Nome da pista" maxlength="80" autocomplete="off"> <button>Adicionar pista</button></form>
       <form id="fcarro"><input id="ncarro" list="catcarros" placeholder="Nome do carro" aria-label="Nome do carro" maxlength="80" autocomplete="off"> <button>Adicionar carro</button></form></div>
+    <details id="todaspistas"><summary id="npistas"></summary><ul id="lpistas"></ul></details>
     <div id="extras"></div>
     <p class="ajuda" id="ajextras"></p>
     <form id="fpreparo" hidden>
@@ -281,7 +282,17 @@ const melhorDe=l=>(l.some(v=>v.valida)?l.filter(v=>v.valida):l).reduce((m,v)=>!m
 const nomeP=v=>pelaTela?v.pista||'Pista sem nome':dados.pistas[v.pista],nomeC=v=>pelaTela?v.carro||'Carro sem nome':dados.carros[v.carro];
 const todas=()=>pelaTela?dados.lidas.map(v=>({...v,valida:1})):dados.voltas;
 const litros=v=>v>0?num(v,2)+(jogo==='f1'?' kg':' L'):'–';
-function opcoes(s,lista,valor){s.replaceChildren(...lista.map(([v,t])=>el('option',{value:v,textContent:t})));if(lista.some(([v])=>v==valor))s.value=valor}
+// Cada item é [valor, texto]; para um grupo, [título, itens].
+function opcoes(s,lista,valor){
+  const criar=([v,t])=>Array.isArray(t)?el('optgroup',{label:v},...t.map(criar)):el('option',{value:v,textContent:t});
+  s.replaceChildren(...lista.map(criar));if([...s.options].some(o=>o.value==valor))s.value=valor}
+// Todos os nomes conhecidos de pista ou carro: os que você adicionou e, no GT7, os do jogo.
+const nomesDe=t=>[...new Set([...dados.extras.filter(x=>x.tipo===t).map(x=>x.nome),...jogo==='gt7'&&catalogo?t==='pista'?catalogo.pistas:catalogo.carros.map(c=>c[1]):[]])].sort((x,y)=>x.localeCompare(y));
+// Primeiro os que têm voltas; depois todos os outros.
+function comTodos(t,titulo,ids){
+  const nomes=dados[t+'s'],usados=new Set(ids.map(i=>nomes[i])),num=new Map(Object.entries(nomes).map(([i,n])=>[n,i]));
+  const resto=nomesDe(t).filter(n=>!usados.has(n)).map(n=>[num.get(n)??'n:'+n,n]);
+  return [['',titulo],...ids.length?[['Com voltas',ids.map(i=>[i,nomes[i]])]]:[],...resto.length?[[`Ainda sem voltas (${resto.length})`,resto]]:[]]}
 const tabela=(cols,linhas)=>el('table',{},el('thead',{},el('tr',{},...cols.map(k=>el('th',{className:k[0]==='>'?'n':'',textContent:k.replace('>','')})))),el('tbody',{},...linhas));
 const cel=(x,classe='')=>el('td',{className:classe},...[].concat(x??'–'));
 
@@ -308,8 +319,8 @@ const lerTempo=t=>{const m=/^(?:(\d+):)?(\d+)(?:[.,](\d{1,3}))?$/.exec(t.trim())
 let ordem=['quando',-1],marcadas=new Set,limite=100;
 function seletores(pista){
   const p=$('pista'),antes=pista??p.value;
-  opcoes(p,[['','Todas as pistas'],...[...new Set(dados.voltas.map(v=>v.pista))].map(i=>[i,dados.pistas[i]])],antes);
-  opcoes($('carro'),[['','Todos os carros'],...[...new Set(dados.voltas.filter(v=>!p.value||v.pista==p.value).map(v=>v.carro))].map(i=>[i,dados.carros[i]])],$('carro').value);
+  opcoes(p,comTodos('pista','Todas as pistas',[...new Set(dados.voltas.map(v=>v.pista))]),antes);
+  opcoes($('carro'),comTodos('carro','Todos os carros',[...new Set(dados.voltas.filter(v=>!p.value||v.pista==p.value).map(v=>v.carro))]),$('carro').value);
   const o=campos();
   opcoes(F.elements.piloto,[['','Todos os pilotos'],['eu','Só eu'],['outros','Só outros pilotos'],...[...new Set(dados.voltas.map(v=>v.piloto).filter(Boolean))].map(n=>['@'+n,n])],o.piloto);
   opcoes(F.elements.preparo,[['','Qualquer conjunto'],...dados.preparos.map(x=>[x.id,`${dados.carros[x.carro]||'Carro '+x.carro}: ${x.nome}`])],o.preparo);
@@ -332,7 +343,7 @@ function listar(){
   const m={};for(const v of dados.voltas)if(!v.piloto&&(!$('carro').value||v.carro==$('carro').value))(m[v.pista]??=[]).push(v);
   for(const p in m)m[p]=melhorDe(m[p]);
   marcadas=new Set([...marcadas].filter(i=>volta(i)));
-  $('contagem').textContent=plural(l.length,'volta','voltas')+(l.length?'. Clique em uma para analisar ou marque até 4 da mesma pista.':'');
+  $('contagem').textContent=plural(l.length,'volta','voltas')+(l.length?'. Clique em uma para analisar ou marque até 4 da mesma pista.':$('pista').value||$('carro').value?'. Dirija com essa escolha no jogo, e a volta aparece aqui.':'');
   const s=$('selecionadas');s.hidden=!marcadas.size;s.textContent=`Analisar ${plural(marcadas.size,'selecionada','selecionadas')}`;
   for(const b of document.querySelectorAll('[data-ordem]'))b.textContent=b.textContent.replace(/ [▲▼]$/,'')+(b.dataset.ordem===ordem[0]?ordem[1]>0?' ▲':' ▼':'');
   $('lista').querySelector('tbody').replaceChildren(...l.slice(0,limite).map(v=>{
@@ -398,16 +409,17 @@ function resumos(){const ss=sessoes();inicio(ss);recordes();mostrarSessoes(ss)}
 // ---------- garagem ----------
 // Pistas e carros seus e, no GT7, as peças de cada carro.
 function garagem(){
-  const gt7=jogo==='gt7',nomes=t=>dados.extras.filter(x=>x.tipo===t).map(x=>x.nome);
+  const gt7=jogo==='gt7';
   $('tgaragem').textContent=gt7?'Pistas, carros e modificações':'Pistas e carros';
-  for(const t of ['pista','carro'])$('cat'+t+'s').replaceChildren(...[...new Set([...nomes(t),...gt7&&catalogo?catalogo[t+'s']:[]])].map(value=>el('option',{value})));
+  for(const t of ['pista','carro'])$('cat'+t+'s').replaceChildren(...nomesDe(t).map(value=>el('option',{value})));
+  $('todaspistas').hidden=!gt7;if(gt7&&catalogo&&!$('lpistas').childElementCount){$('lpistas').append(...catalogo.pistas.map(textContent=>el('li',{textContent})));$('npistas').textContent=`Ver as ${catalogo.pistas.length} pistas do GT7`}
   $('extras').replaceChildren(...dados.extras.map(x=>el('span',{},x.nome,el('button',{className:'marca',textContent:'Remover',ariaLabel:'Remover '+x.nome,onclick:tentar(async()=>{await api('remover',{id:x.id});await recarregar()})}))));
   $('ajextras').textContent=gt7?'O GT7 não informa a pista: depois da primeira volta nela, use Renomear pista, em Voltas, e escolha o nome. Se um carro novo aparecer só com o número, renomeie também.':pelaTela?'O que você adicionar aparece como sugestão ao anotar uma volta.':'O F1 informa a pista e o carro sozinho. O que você adicionar aparece como sugestão em Renomear.';
   $('fpreparo').hidden=!gt7;
   if(!gt7||!catalogo||sujo)return;
   const carros=Object.entries(dados.carros).filter(([i])=>+i<1e6).sort((x,y)=>x[1].localeCompare(y[1]));
-  opcoes($('pcarro'),carros,$('pcarro').value||volta(a)?.carro||dados.voltas[0]?.carro);
-  $('fpreparo').hidden=!carros.length;
+  const meus=new Set(carros.map(c=>c[0]));
+  opcoes($('pcarro'),[...carros.length?[['Seus carros',carros]]:[],[`Todos os carros do GT7 (${catalogo.carros.length})`,catalogo.carros.filter(c=>!meus.has(String(c[0])))]],$('pcarro').value||volta(a)?.carro||dados.voltas[0]?.carro);
   escolherPreparo();
 }
 function escolherPreparo(ident){
@@ -434,7 +446,9 @@ async function carregarCatalogo(){
 }
 function pedirNome(titulo,valor,lista){
   const d=$('dnome'),i=$('inome');
-  d.querySelector('h2').textContent=titulo;i.setAttribute('list',lista||'');i.value='';i.placeholder=valor;d.returnValue='';
+  d.querySelector('h2').textContent=titulo;const l=$('ilista'),semAcento=s=>s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+  const filtrar=()=>{const q=semAcento(i.value).split(/\s+/);opcoes(l,(lista||[]).filter(n=>q.every(x=>semAcento(n).includes(x))).map(n=>[n,n]))};
+  i.value='';l.hidden=!lista?.length;filtrar();i.oninput=filtrar;l.onchange=()=>i.value=l.value;l.ondblclick=()=>l.value&&d.close('ok');i.placeholder=valor+(lista?.length?' (digite para procurar)':'');d.returnValue='';
   d.showModal();i.focus();
   return new Promise(ok=>{d.onclose=()=>ok(d.returnValue==='ok'?i.value.trim():'')});
 }
@@ -747,8 +761,9 @@ $('juntar').onchange=tentar(async()=>{const i=+$('juntar').value;if(i){refs=[...
 $('anotarp').onclick=()=>modo(!anotando);
 for(const q of document.querySelectorAll('[data-nomear]'))q.onclick=tentar(async()=>{
   const t=q.dataset.nomear,id=$(t).value;
+  if(id.startsWith('n:'))throw Error(t==='pista'?'Esta pista ainda não tem voltas. Escolha a pista que está com o nome errado.':'Este carro ainda não tem voltas. Escolha o carro que está com o nome errado.');
   if(!id)throw Error(t==='pista'?'Escolha antes a pista na lista ao lado.':'Escolha antes o carro na lista ao lado.');
-  const n=await pedirNome(t==='pista'?'Nome da pista':'Nome do carro',dados[t+'s'][id],'cat'+t+'s');
+  const n=await pedirNome(t==='pista'?'Nome da pista':'Nome do carro',dados[t+'s'][id],nomesDe(t));
   if(n){await api('nomear',{tipo:t,id:+id,nome:n.slice(0,80)});await recarregar()}});
 $('apagar').onclick=tentar(async()=>{const v=volta(a);if(v&&confirm(`Apagar a volta de ${tempo(v.tempo_ms)}? Não dá para desfazer.`)){await api('apagar',{id:a});await recarregar()}});
 $('tela').onclick=tentar(()=>api('tela',{}));
