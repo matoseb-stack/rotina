@@ -17,7 +17,7 @@ CHAVE = b"Simulator Interface Packet GT7 ver 0.0"[:32]
 QUADROS = 60  # pacotes por segundo
 
 Pacote = namedtuple("Pacote", "id x y z rpm combustivel vel volta ultima na_pista pausado carregando "
-                              "marcha acel freio carro")
+                              "marcha acel freio carro total agua oleo pneus")
 
 
 # ---------- Salsa20 ----------
@@ -74,13 +74,15 @@ def ler(d):
     rpm, = struct.unpack_from("<f", d, 0x3C)
     combustivel, = struct.unpack_from("<f", d, 0x44)
     vel, = struct.unpack_from("<f", d, 0x4C)
-    ident, volta = struct.unpack_from("<ih", d, 0x70)
+    agua, oleo = struct.unpack_from("<2f", d, 0x58)
+    pneus = struct.unpack_from("<4f", d, 0x60)
+    ident, volta, total = struct.unpack_from("<i2h", d, 0x70)
     ultima, = struct.unpack_from("<i", d, 0x7C)
     sinais = d[0x8E]
     carro, = struct.unpack_from("<i", d, 0x124)
     return Pacote(ident, x, y, z, rpm, combustivel, vel, volta, ultima,
                   bool(sinais & 1), bool(sinais & 2), bool(sinais & 4),
-                  d[0x90] & 15, d[0x91] / 2.55, d[0x92] / 2.55, carro)
+                  d[0x90] & 15, d[0x91] / 2.55, d[0x92] / 2.55, carro, total, agua, oleo, pneus)
 
 
 # ---------- separação das voltas ----------

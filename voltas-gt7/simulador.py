@@ -28,10 +28,11 @@ def _circuito(semente=0):
 
 
 class Piloto:
-    def __init__(self, semente=0, sentido=1, sorte=1, carro=CARRO):
+    def __init__(self, semente=0, sentido=1, sorte=1, carro=CARRO, total=0):
         self.pista = _circuito(semente)[::sentido]
         self.sorte = random.Random(sorte)
         self.carro = carro
+        self.total = total
         self.id = 1000
         self.ultima = -1
         self.combustivel = 60.0
@@ -86,7 +87,8 @@ class Piloto:
         struct.pack_into("<f", d, 0x3C, 2500 + 5500 * ((vel / 13) % 1))
         struct.pack_into("<f", d, 0x44, self.combustivel)
         struct.pack_into("<f", d, 0x4C, vel)
-        struct.pack_into("<ih", d, 0x70, self.id, volta)
+        struct.pack_into("<6f", d, 0x58, 85, 95, 75, 75, 72, 72)
+        struct.pack_into("<i2h", d, 0x70, self.id, volta, self.total)
         struct.pack_into("<i", d, 0x7C, self.ultima)
         d[0x8E] = sinais
         d[0x90] = marcha

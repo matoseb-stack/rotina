@@ -183,7 +183,7 @@ class DePontaAPonta(unittest.TestCase):
         self.addCleanup(self.ps5.close)
         self.banco = Banco(":memory:")
         self.banco.definir_ajuste("ip", "127.0.0.1")
-        self.app = voltas.App(self.banco, porta_ps5=self.ps5.getsockname()[1], porta_local=0)
+        self.app = voltas.App(self.banco, porta_ps5=self.ps5.getsockname()[1], porta_local=0, mudo=True)
         voltas.Pedido.app = self.app
         self.srv = ThreadingHTTPServer(("127.0.0.1", 0), voltas.Pedido)
         self.base = f"http://127.0.0.1:{self.srv.server_port}"
@@ -218,6 +218,8 @@ class DePontaAPonta(unittest.TestCase):
             time.sleep(0.05)
         self.assertEqual(len(json.loads(self.pedir("/api/voltas")[1])["voltas"]), 2)
         self.assertEqual(self.pedir("/api/comparar?a=1&b=2")[0], 200)
+        falas = [m["texto"] for m in json.loads(self.pedir("/api/estado")[1])["radio"]["mensagens"]]
+        self.assertTrue(any(f.startswith("Volta 1:") for f in falas) and any(f.startswith("Volta 2:") for f in falas))
         self.assertEqual(self.pedir("/api/comparar?a=1&b=99")[0], 404)
         self.assertEqual(self.pedir("/api/comparar?a=x")[0], 400)
         self.assertTrue(self.pedir("/api/csv?id=1")[1].startswith("tempo_s,distancia_m"))
@@ -225,6 +227,9 @@ class DePontaAPonta(unittest.TestCase):
         ok = {"X-Voltas": "1"}
         self.assertEqual(self.pedir("/api/nomear", {"tipo": "pista", "id": 1, "nome": "Suzuka"}, **ok)[0], 200)
         self.assertEqual(self.pedir("/api/ip", {"ip": "999.1.1.1"}, **ok)[0], 400)
+        self.assertEqual(self.pedir("/api/radio", {"duracao": 30, "voz": False}, **ok)[0], 200)
+        self.assertEqual(self.pedir("/api/radio", {"duracao": -1}, **ok)[0], 400)
+        self.assertEqual(self.banco.ajuste("duracao"), "30")
         self.assertEqual(self.pedir("/api/apagar", {"id": 1})[0], 403)        # sem o cabeçalho do app
         self.assertEqual(self.pedir("/", Host="malicioso.com")[0], 403)
         self.assertEqual(self.pedir("/api/apagar", {"id": 1}, **ok)[0], 200)

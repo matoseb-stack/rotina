@@ -17,6 +17,7 @@ import webbrowser
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from banco import Banco
+from engenheiro import Engenheiro, Voz, ia_do_ambiente
 from simulador import Piloto
 from telemetria import Receptor, Separador, ler
 
@@ -50,9 +51,10 @@ class Simulado(threading.Thread):
     erro = None
     ip = "demonstração"
 
-    def __init__(self, separador):
+    def __init__(self, separador, engenheiro):
         super().__init__(daemon=True)
-        self.separador, self.atual = separador, None
+        self.separador, self.engenheiro, self.atual = separador, engenheiro, None
+        self.pronto = False
 
     def recebendo(self):
         return self.atual is not None
@@ -62,41 +64,70 @@ class Simulado(threading.Thread):
         for n in range(1, 7):
             for d in piloto.volta(n, grid=3 if n == 1 else 0):
                 self.separador.receber(ler(d))
+        self.pronto = True  # as primeiras voltas só enchem a lista, sem falar
         while True:
             n += 1
             for d in piloto.volta(n):
                 self.atual = ler(d)
+                self.engenheiro.receber(self.atual)
                 self.separador.receber(self.atual)
                 time.sleep(1 / 60)
 
 
+class Ponte:
+    """Entrega cada pacote ao engenheiro e ao gravador de voltas."""
+
+    def __init__(self, separador, engenheiro):
+        self.separador, self.engenheiro = separador, engenheiro
+        self.descartar = separador.descartar
+
+    def receber(self, p):
+        self.engenheiro.receber(p)
+        self.separador.receber(p)
+
+
 class App:
-    def __init__(self, banco, simular=False, **portas):
+    def __init__(self, banco, simular=False, ia=None, mudo=False, **portas):
         self.banco = banco
         self.simular = simular
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
         self.erro = None
         separador = Separador(self.ao_completar)
+        self.voz = Voz(not mudo and banco.ajuste("voz") != "0")
+        self.voz.start()
+        self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
         if simular:
-            self.fonte = Simulado(separador)
+            self.fonte = Simulado(separador, self.engenheiro)
         else:
-            self.fonte = Receptor(separador, **portas)
+            self.fonte = Receptor(Ponte(separador, self.engenheiro), **portas)
             self.fonte.ip = banco.ajuste("ip") or ip_da_tela()
         self.fonte.start()
 
     def ao_completar(self, volta):
         try:
-            self.banco.salvar(volta)
+            ident = self.banco.salvar(volta)
             self.novas += 1
             self.erro = None
         except Exception as e:  # a gravação não pode derrubar a recepção
             self.erro = f"Não consegui salvar a última volta: {e}"
             print(self.erro, file=sys.stderr)
+            return
+        if self.simular and not self.fonte.pronto:
+            return
+        try:
+            melhor = self.banco.melhor_antes(ident)
+            curvas = self.banco.comparar(ident, melhor[0])["curvas"] if melhor and not volta["largada"] else ()
+            self.engenheiro.volta(volta["numero"], volta["tempo_ms"], melhor and melhor[1], curvas)
+        except Exception as e:
+            print(f"O engenheiro não conseguiu comentar a volta: {e}", file=sys.stderr)
 
     def estado(self):
         p = self.fonte.atual if self.fonte.recebendo() else None
         return {"ip": self.fonte.ip, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.fonte.erro, "tela": achar_tela() is not None,
+                "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
+                          "tem_voz": self.voz.comando is not None, "duracao": self.engenheiro.duracao_min,
+                          "ia": self.engenheiro.ia is not None, "ia_falhou": self.engenheiro.ia_falhou},
                 "vivo": {"volta": p.volta, "vel": round(p.vel * 3.6), "marcha": p.marcha,
                          "na_pista": p.na_pista} if p else None}
 
@@ -107,6 +138,16 @@ class App:
             raise ValueError("endereço inválido: use algo como 192.168.0.50")
         self.banco.definir_ajuste("ip", ip)
         self.fonte.ip = ip
+
+    def definir_radio(self, d):
+        duracao = int(d.get("duracao", self.engenheiro.duracao_min) or 0)
+        if not 0 <= duracao <= 1440:
+            raise ValueError("a duração vai de 0 a 1440 minutos")
+        self.voz.ligada = bool(d.get("voz", self.voz.ligada))
+        self.engenheiro.duracao_min = duracao
+        if "voz" in d:  # --mudo vale só para esta vez
+            self.banco.definir_ajuste("voz", "1" if self.voz.ligada else "0")
+        self.banco.definir_ajuste("duracao", str(duracao))
 
     def abrir_tela(self):
         programa = achar_tela()
@@ -192,6 +233,8 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/apagar":
             if not app.banco.apagar(int(d.get("id", 0))):
                 raise LookupError("volta não encontrada")
+        elif caminho == "/api/radio":
+            app.definir_radio(d)
         elif caminho == "/api/tela":
             app.abrir_tela()
         elif caminho == "/api/encerrar":
@@ -213,11 +256,16 @@ def main():
     arg = argparse.ArgumentParser(prog="voltas-gt7", description=__doc__)
     arg.add_argument("ip", nargs="?", help="endereço do PS5 (fica salvo)")
     arg.add_argument("--simular", action="store_true", help="demonstração sem PS5, sem mexer nas suas voltas")
+    arg.add_argument("--ia", action="store_true", help="comentário da Claude a cada volta (usa ANTHROPIC_API_KEY)")
+    arg.add_argument("--mudo", action="store_true", help="engenheiro só em texto")
     arg.add_argument("--sem-navegador", action="store_true", help="não abre o navegador")
     arg.add_argument("--porta", type=int, default=PORTA, help=f"porta da página (padrão {PORTA})")
     op = arg.parse_args()
     if op.ip and not ip_valido(op.ip):
         arg.error("endereço inválido: use algo como 192.168.0.50")
+    ia = ia_do_ambiente() if op.ia else None
+    if op.ia and not ia:
+        arg.error("--ia precisa da variável ANTHROPIC_API_KEY neste terminal")
     endereco = f"http://127.0.0.1:{op.porta}/"
 
     try:
@@ -234,10 +282,9 @@ def main():
     temp = tempfile.TemporaryDirectory() if op.simular else None
     banco = Banco(os.path.join(temp.name if temp else os.path.join(DADOS, "voltas-gt7"), "voltas.db"))
     try:
-        app = App(banco, op.simular)
+        app = App(banco, op.simular, ia, op.mudo)
     except OSError:
-        sys.exit("A porta da telemetria (33740) está ocupada. Feche o outro programa que lê o GT7, "
-                 "como o engenheiro.py.")
+        sys.exit("A porta da telemetria (33740) está ocupada. Feche o outro programa que lê o GT7.")
     if op.ip and not op.simular:
         app.definir_ip(op.ip)
     Pedido.app = app

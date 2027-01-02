@@ -1,13 +1,14 @@
 # Voltas GT7
 
 Grava cada volta que você dá no Gran Turismo 7 e deixa comparar uma com a outra, no estilo do Garage61.
-Roda no Linux, abre no navegador e guarda tudo no seu computador: nada vai para a internet.
+Roda no Linux, abre no navegador e guarda tudo no seu computador. Nada vai para a internet, a não ser que você ligue o `--ia`.
 Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 
 - Grava sozinho cada volta completa: tempo, velocidade, acelerador, freio, marcha, giro e traçado.
 - Reconhece a pista pelo traçado. Você dá o nome uma vez.
 - Compara duas voltas metro a metro e mostra em que curva você ganhou ou perdeu tempo.
 - Exporta qualquer volta em CSV.
+- Tem um engenheiro de corrida que fala com você durante a prova.
 
 ## Instalar
 
@@ -33,6 +34,26 @@ Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
 
+## Engenheiro de corrida
+
+Ele avisa sobre combustível, última volta, temperaturas e, a cada volta, o tempo e a curva em que você mais perdeu.
+As mensagens também aparecem na página. Para ouvir em voz alta:
+
+```bash
+sudo apt-get install -y espeak-ng
+```
+
+- **Corrida por tempo:** o jogo não informa a duração. Escreva os minutos na página. Em corrida por voltas, deixe 0.
+- **Limites de temperatura:** são estimativas, no topo de `engenheiro.py`. Ajuste e rode o `./instalar.sh` de novo.
+- **Só texto:** desmarque "Falar em voz alta" ou use `--mudo`.
+
+Com `--ia`, a Claude escreve o comentário de cada volta. Se ela falhar ou demorar, vale o texto padrão. É pago por uso,
+e os números da volta são enviados à Anthropic. A chave não é gravada em arquivo: cole quando o terminal pedir.
+
+```bash
+read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/voltas-gt7 --ia
+```
+
 ## Onde ficam os resultados
 
 Em `~/.local/share/voltas-gt7/voltas.db`. Com o programa encerrado, esta é uma cópia de segurança:
@@ -47,11 +68,11 @@ cp ~/.local/share/voltas-gt7/voltas.db ~/voltas-gt7-copia.db
 - Só voltas inteiras são salvas. Entrar no meio, reiniciar ou perder a rede por mais de meio segundo descarta a volta.
 - O jogo não informa o nome da pista nem do carro, só o número do carro. Por isso você dá os nomes.
 - O jogo também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
-- Só um programa por vez pode receber a telemetria. Feche o `engenheiro.py` antes de abrir este.
+- Só um programa por vez pode receber a telemetria. Não use junto com o antigo `engenheiro.py`.
 - Não há voltas de outros pilotos, como no Garage61.
 
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_voltas
+python3 -m unittest -v teste_voltas teste_engenheiro
 ```
