@@ -193,6 +193,14 @@ rival mais rápido, sempre com o mesmo carro, no mesmo jogo. Precisa de uma volt
 No ACC e no Assetto Corsa não há telemetria no PS5, então não dá para saber onde o carro está: lá os pontos só vêm da
 busca da IA na internet, quando as páginas trazem.
 
+### Volta reiniciada
+
+Se o carro reaparece em um ponto por onde já passou, ou no grid, o TeleMatos entende que você reiniciou a volta, na primeira
+vez ou na décima. O engenheiro avisa, conta as tentativas feitas do mesmo ponto e retoma as dicas dali. O que veio antes não
+se mistura com a volta nova, e ela só é salva se for inteira, conferida com o tempo oficial do jogo. Não contam como
+reinício: passar normalmente pelo mesmo lugar, pausar, ser reposto na pista depois de sair dela (menos de 150 metros atrás) e
+o botão do F1 que volta no tempo.
+
 ### A voz
 
 É a [Piper](https://github.com/rhasspy/piper), uma voz neural que roda no seu computador, sem internet e de graça. Em
@@ -258,5 +266,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas teste_reinicio
 ```

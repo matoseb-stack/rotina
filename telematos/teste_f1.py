@@ -175,7 +175,8 @@ class F1(unittest.TestCase):
             for d in piloto.volta(n):
                 p = ler(d)
                 sep.receber(p._replace(invalida=p.volta == 3))
-        self.assertEqual([v["valida"] for v in feitas], [True, False, True])
+        self.assertEqual([v["valida"] for v in feitas], [True, True, False, True])
+        del feitas[0]
         feitas[1]["tempo_ms"] = 1000          # cortou caminho: a mais rápida de todas
         ids = [banco.salvar(v) for v in feitas]
         self.assertEqual(banco.melhor_antes(ids[2])[0], ids[0])

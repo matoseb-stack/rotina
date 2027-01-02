@@ -90,7 +90,7 @@ class NoApp(unittest.TestCase):
         self.gravar()
         self.gravar(carro=1_002_500, nome_carro="F1 25", nome_pista="Monza")
         gt7, f1 = self.banco.listar("gt7")["voltas"], self.banco.listar("f1")["voltas"]
-        self.assertEqual(({v["carro"] for v in f1}, len(gt7), len(f1)), ({1_002_500}, 4, 4))
+        self.assertEqual(({v["carro"] for v in f1}, len(gt7), len(f1)), ({1_002_500}, 5, 5))
         self.assertEqual(self.banco.listar("acc")["voltas"], [])
         m, _ = self.app.recomendar(gt7[0]["pista"], gt7[0]["carro"])
         self.assertTrue(any(t.startswith("Curva ") and "em média" in t for t in m["voltas"]), m["voltas"])

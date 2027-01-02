@@ -136,12 +136,15 @@ class Separador:
     FALHA_MAX = QUADROS // 2  # perda de mais de meio segundo estraga a volta
     ESPERA = 30               # pacotes de espera pelo tempo oficial da volta
     TOLERANCIA = 0.5          # diferença aceita entre o tempo medido e o oficial (s)
+    PERTO = 80                # metros entre o começo e o fim de uma volta inteira
+    GUARDAR = 45 * 60 * QUADROS
 
     def __init__(self, ao_completar):
         self.ao_completar = ao_completar
         self.anterior = None
         self.amostras = None     # None: esperando uma volta começar
         self.tempo = 0.0
+        self.solta = False       # a gravação não começou na linha: no grid, num reinício ou no meio da pista
         self.valida = True
         self.pendente = None
         self.rumo = deque(maxlen=7)
@@ -169,38 +172,60 @@ class Separador:
         if p.mais:
             self.forca = self._forcas(p)
         if ant is None or p.volta < ant.volta:
-            self.amostras = None
-            self._comecar_no_grid(p)
+            self._comecar_solta(p)
             return
+        dt = (p.id - ant.id) / QUADROS
+        if p.id - ant.id > self.FALHA_MAX and not ant.pausado or math.dist((p.x, p.z), (ant.x, ant.z)) > 20 + 200 * min(dt, 0.5):
+            # Perdeu pacotes, ou o carro reapareceu em outro ponto: o que veio antes não faz parte da mesma volta.
+            self.amostras = None
+            self.rumo.clear()
         if p.carro != ant.carro or p.volta > ant.volta + 1:
             self.amostras = self.pendente = None
         if p.pausado or ant.pausado:
             if p.volta != ant.volta:
                 self.amostras = None
             return
-        dt = (p.id - ant.id) / QUADROS
-        if p.id - ant.id > self.FALHA_MAX or math.dist((p.x, p.z), (ant.x, ant.z)) > 20 + 200 * dt:
-            self.amostras = None
-        if p.volta == ant.volta + 1:
+        # Depois de um reinício, o contador do jogo pode não andar na linha: o tempo novo mostra que a volta acabou.
+        sem_contar = self.solta and self.amostras and p.volta == ant.volta >= 1 and p.ultima > 0 and p.ultima != ant.ultima
+        if p.volta == ant.volta + 1 or sem_contar:
             if self.amostras:
                 self._guardar(p, self.tempo + dt)
-                self.pendente = {"numero": ant.volta, "carro": p.carro, "amostras": self.amostras,
+                self.pendente = {"numero": ant.volta, "carro": p.carro, "amostras": self.amostras, "solta": self.solta,
                                  "tempo": self.tempo + dt, "ultima_antes": ant.ultima, "limite": p.id + self.ESPERA,
                                  "valida": self.valida, "nome_pista": p.nome_pista, "nome_carro": p.nome_carro}
-            self.amostras, self.tempo, self.valida = [], 0.0, not p.invalida
+            self.amostras, self.tempo, self.valida, self.solta = [], 0.0, not p.invalida, bool(sem_contar)
             self._guardar(p, 0.0)
         elif self.amostras is not None:
             self.tempo += dt
             self.valida = self.valida and not p.invalida
             self._guardar(p, self.tempo)
+            if self.solta and len(self.amostras) > self.GUARDAR:
+                del self.amostras[:self.GUARDAR // 4]
         else:
-            self._comecar_no_grid(p)
+            self._comecar_solta(p)
 
-    def _comecar_no_grid(self, p):
-        # Parado na volta 1: pode ser a largada. Se não for, o tempo oficial não bate e a volta é descartada.
-        if p.volta == 1 and p.vel < 0.5 and not p.pausado:
-            self.amostras, self.tempo, self.valida = [], 0.0, True
+    def _comecar_solta(self, p):
+        """Começa a gravar de onde o carro está: no grid, num reinício já na pista ou no meio da volta.
+
+        O tempo oficial diz depois se há uma volta inteira aí (ver _recortar); se não houver, nada é salvo."""
+        self.amostras = None
+        if not p.pausado:
+            self.amostras, self.tempo, self.valida, self.solta = [], 0.0, not p.invalida, True
             self._guardar(p, 0.0)
+
+    def _recortar(self, v, oficial):
+        """Os últimos `oficial` segundos, se forem uma volta inteira; senão, None."""
+        amostras, sobra = v["amostras"], v["tempo"] - oficial
+        if sobra < -self.TOLERANCIA:
+            return None
+        if sobra > 0:
+            # Do último ponto antes de o cronômetro andar em diante.
+            corte = next((i for i in range(len(amostras) - 1, -1, -1) if amostras[i][0] <= sobra), 0)
+            amostras = [(a[0] - amostras[corte][0],) + a[1:] for a in amostras[corte:]]
+        a, b = amostras[0], amostras[-1]
+        if a[3] < 10:            # parado: só a primeira volta começa assim, no grid
+            return amostras if v["numero"] == 1 else None
+        return amostras if math.dist(a[1:3], b[1:3]) <= self.PERTO else None
 
     def _guardar(self, p, t):
         self.amostras.append((t, p.x, p.z, p.vel * 3.6, p.acel, p.freio, p.marcha, p.rpm, p.combustivel, self._medidas(p)))
@@ -246,15 +271,14 @@ class Separador:
         if v["numero"] < 1 or oficial <= 0:
             return
         amostras = v["amostras"]
+        if v["solta"]:
+            amostras = None if p.ultima == v["ultima_antes"] else self._recortar(v, oficial)
+            if not amostras:
+                return
+            v = {**v, "tempo": oficial}
         sobra = v["tempo"] - oficial
         largada = amostras[0][3] < 10  # começou parado, não lançado
-        if largada and sobra > self.TOLERANCIA:
-            # O carro fica parado no grid antes de o cronômetro andar.
-            parado = [a for a in amostras if a[0] < sobra - self.TOLERANCIA]
-            if any(a[3] > 5 for a in parado):
-                return
-            amostras = [(a[0] - sobra,) + a[1:] for a in amostras if a[0] >= sobra]
-        elif abs(sobra) > self.TOLERANCIA:
+        if abs(sobra) > self.TOLERANCIA:
             return
         if len(amostras) < QUADROS * 5:
             return

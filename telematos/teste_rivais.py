@@ -91,7 +91,7 @@ class Rivais(unittest.TestCase):
         n = self.app.importar("Ana", self.minhas[0]["carro"], csv)
         self.assertEqual(self.app.importar("Ana", self.minhas[0]["carro"], csv), n)     # não repete
         todas = self.banco.listar("gt7")
-        self.assertEqual((len(todas["voltas"]), len(set(x["pista"] for x in todas["voltas"]))), (3, 1))
+        self.assertEqual((len(todas["voltas"]), len(set(x["pista"] for x in todas["voltas"]))), (4, 1))
         self.assertLess(abs(next(x for x in todas["voltas"] if x["id"] == n)["tempo_ms"] - v["tempo_ms"]), 3)
         # A volta dela não vira "sua melhor volta".
         melhor = self.banco.para_treino(1, self.minhas[0]["carro"], 8)[0]["tempo_ms"]

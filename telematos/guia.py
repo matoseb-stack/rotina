@@ -66,6 +66,7 @@ class Guia:
 
     def nova_volta(self):
         self.i, self.k = 0, 0
+        self.calar = None       # curva em que não vale comparar: a volta recomeçou ali
         self.perdido = False
         self.ditas, self.avisadas = set(), set()
         self.s = None           # onde o carro está na volta
@@ -77,6 +78,37 @@ class Guia:
         self.seguidos = {"frente": 0, "trás": 0, "saída": 0}
         self.rodas = set()      # quais delas passaram do limite nesta curva
         self.comentou = False
+
+    def relocar(self, p):
+        """O carro reapareceu em outro ponto. Acha onde e devolve o tempo da referência ali, ou None se é fora da pista."""
+        self.nova_volta()
+        pista, m = self.ref["pista"], p.mais
+        rumo = (m.vx, m.vz) if m and m.vx is not None and p.vel > 3 else None
+        melhor = (1e9, 0, 0)
+        for k in range(len(pista) - 2, -1, -1):      # de trás para a frente: antes da linha é o fim da volta, não o começo
+            a, b = pista[k], pista[k + 1]
+            if rumo and (b[0] - a[0]) * rumo[0] + (b[1] - a[1]) * rumo[1] <= 0:
+                continue         # a pista passa perto, no outro sentido
+            f, d = _no_segmento(p.x, p.z, a, b)
+            if d < melhor[0]:
+                melhor = (d, k, f)
+        if melhor[0] > 60:
+            self.perdido = True
+            return None
+        self.i = melhor[1]
+        s = self.s = (melhor[1] + melhor[2]) * PASSO
+        curvas = self.ref["curvas"]
+        self.k = self.calar = next((k for k, c in enumerate(curvas) if c["fim"] > s), len(curvas))
+        return self._t(s)
+
+    def cruzou(self, p):
+        """Verdadeiro se o carro, que estava no fim da volta, já passou da linha. Para quando o contador do jogo não anda."""
+        pista = self.ref["pista"]
+        if self.perdido or self.i < 0.85 * len(pista):
+            return False
+        d, k, f = min((lambda r: (r[1], k, r[0]))(_no_segmento(p.x, p.z, pista[k], pista[k + 1]))
+                      for k in range(min(12, len(pista) - 1)))
+        return d < 30 and k + f > 0
 
     def _onde(self, p):
         """Distância na volta, ou None se o carro está fora do traçado."""
@@ -97,11 +129,13 @@ class Guia:
     def passo(self, t, p):
         """Recebe o tempo da volta e o pacote. Devolve o que dizer agora, ou None."""
         r = self.ref
-        if self.perdido or self.k >= len(r["curvas"]):
+        if self.perdido:
             return None
         s = self.s = self._onde(p)
         if s is None:       # saiu do traçado, foi ao box ou é outra pista: cala até a próxima volta
             self.perdido = True
+            return None
+        if self.k >= len(r["curvas"]):
             return None
         t_ref = _em(r["s"], r["t"], s)
         atraso = t - t_ref
@@ -128,7 +162,7 @@ class Guia:
             if (TARDE if dica else CEDO) < falta <= ANTES:
                 self.ditas.add(k)
                 return f"Curva {k + 1}: {self._instrucao(alvo, dica)}."
-        if not self.comentou and t_ref >= max(self._t(c["apice"]) + 1.5, self._t(c["fim"]) - ANTES):
+        if not self.comentou and self.k != self.calar and t_ref >= max(self._t(c["apice"]) + 1.5, self._t(c["fim"]) - ANTES):
             self.comentou = True
             return self._comentar(self.k, atraso)
         return None
@@ -159,7 +193,7 @@ class Guia:
             if not alvo or k in self.avisadas:
                 continue
             falta = (alvo["s"] - self.s) / max(p.vel, 5)
-            if falta <= NA_HORA:
+            if falta <= NA_HORA and p.vel * 3.6 > alvo.get("vmin", 0) + 5:    # mais devagar que isso, nem precisa
                 self.avisadas.add(k)
                 # Já freando ou já passou: cala.
                 return alvo.get("forca", "forte") if falta > -0.2 and p.freio <= 10 else None

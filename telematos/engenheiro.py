@@ -12,6 +12,7 @@ import time
 import urllib.request
 from collections import deque
 
+from reinicio import Reinicio
 from guia import Guia, dica, motivo, num
 
 # Limites de temperatura, em graus. Ajuste depois de testar com o jogo.
@@ -102,6 +103,8 @@ class Engenheiro:
         self.reabastece = True          # no F1 não há reabastecimento
         self.ao_vivo = True             # comentar curva a curva
         self.ant = None
+        self.reinicio = Reinicio()
+        self.solta = False              # a volta recomeçou fora da linha: o contador do jogo pode não andar mais
         self._nova_corrida()
 
     def _nova_corrida(self):
@@ -123,12 +126,19 @@ class Engenheiro:
 
     def receber(self, p):
         ant, self.ant = self.ant, p
+        vez = self.reinicio.receber(p)
         if p.pausado or p.carregando or not p.na_pista:
             return
         if ant is None or p.volta < ant.volta or p.carro != ant.carro or (p.volta == 1 and ant.volta < 1):
             self._nova_corrida()
             if p.volta >= 1 and ant is not None and ant.volta < 1:
                 self.inicio_volta = (0.0, p.combustivel)
+            if vez:
+                self._recomecou(p, vez)
+        elif vez is not None:
+            if vez:
+                self._nova_corrida()
+            self._recomecou(p, vez)
         elif p.id > ant.id:
             if not ant.pausado:
                 self.tempo += min(1.0, (p.id - ant.id) / 60)
@@ -137,9 +147,25 @@ class Engenheiro:
             elif self.reabasteceu and p.vel > 15:
                 self._reabastecido(p)
             if p.volta == ant.volta + 1:
+                self.solta = False
+                self._cruzou_a_linha(p)
+            elif self.solta and self.guia and p.carro == self.guia.carro and self.guia.cruzou(p):
                 self._cruzou_a_linha(p)
         self._temperaturas(p)
         self._curvas(p)
+
+    def _recomecou(self, p, vez):
+        """O carro reapareceu em outro ponto da pista. Retoma as dicas dali, sem comparar com o que ficou para trás."""
+        self.solta, self.t_volta, self.id_guia, self.inicio_volta = True, None, None, None
+        g = self.guia
+        if g and p.carro == g.carro:
+            t = g.relocar(p)
+            if t is not None:
+                self.t_volta = self.tempo - t
+        if vez == 1:
+            self.dizer("Volta reiniciada. Recomeçando daqui.", False, 5)
+        elif vez:
+            self.dizer(f"De novo do mesmo ponto: tentativa {vez + 1}.", False, 5)
 
     def _curvas(self, p):
         g = self.guia

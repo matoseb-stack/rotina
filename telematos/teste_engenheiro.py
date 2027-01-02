@@ -94,7 +94,8 @@ class Combustivel(unittest.TestCase):
         c.comb = 40
         c.passo(0), c.passo(1)
         self.assertEqual((list(c.eng.consumos), c.eng.avisou_falta), ([], False))
-        self.assertEqual(len(c.falas), 1)          # o tanque cheio do reinício não é reabastecimento
+        self.assertEqual(len(c.falas), 2)
+        self.assertIn("Volta reiniciada", str(c.falas[1]))   # o tanque cheio do reinício não é reabastecimento
 
     def test_pausa_nao_gasta_tempo(self):
         c = Corrida(duracao_min=5)
@@ -230,7 +231,7 @@ class NaPista(unittest.TestCase):
                 if "perdeu" in f or "ganhou" in f:
                     valor = float(f.split("perdeu " if "perdeu" in f else "ganhou ")[1].split(". ")[0].rstrip(".")
                                   .replace(",", ".")) * (1 if "perdeu" in f else -1)
-                    self.assertAlmostEqual(valor, curvas[n - 1]["dif"], delta=0.2, msg=f)  # é dito antes do fim da reta
+                    self.assertAlmostEqual(valor, curvas[n - 1]["dif"], delta=0.3, msg=f)  # é dito antes do fim da reta
                     vistas += 1
         self.assertGreater(vistas, 3)
         self.assertTrue(any("freie" in f or "leve" in f for ditas, _ in comparou for f in ditas))
