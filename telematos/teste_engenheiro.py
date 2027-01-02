@@ -267,21 +267,42 @@ class Tela(unittest.TestCase):
             ler_foto = mock.Mock(return_value={"posicao": 2})
             o = olho.Olho(foto, ler_foto, lambda: correndo[0], lidas.append)
             o.olhar()
-            self.assertIsNone(o.aviso)
+            self.assertEqual((o.aviso, os.listdir(d)), (None, []))
             correndo[0] = True
             o.olhar()
-            self.assertIn("abra a tela", o.aviso)
-            with open(foto, "wb") as f:
-                f.write(b"x")
-            self.assertEqual(o.olhar(), olho.INTERVALO)
-            o.olhar()                                  # mesma foto: não paga de novo
-            self.assertEqual((ler_foto.call_count, lidas, o.aviso), (1, [{"posicao": 2}], None))
-            os.utime(foto, (time.time() - 5,) * 2)
-            ler_foto.side_effect = OSError("sem rede")
-            self.assertGreater(o.olhar(), olho.INTERVALO)
-            os.utime(foto, (time.time() - 60,) * 2)
+            self.assertEqual(os.path.getsize(foto), 0)  # o pedido
+            o.olhar()
+            self.assertIsNone(o.aviso)                  # ainda no prazo
+            o.pedido -= olho.ESPERA + 1
             o.olhar()
             self.assertIn("abra a tela", o.aviso)
+
+            def chega():
+                with open(foto, "wb") as f:
+                    f.write(b"x")
+            ler_foto.side_effect = lambda jpeg: self.assertEqual(os.listdir(d), []) or {"posicao": 2}
+            chega()
+            self.assertEqual(o.olhar(), olho.INTERVALO)
+            self.assertEqual((ler_foto.call_count, lidas, o.aviso), (1, [{"posicao": 2}], None))
+            o.olhar()
+            self.assertEqual(ler_foto.call_count, 1)    # pediu outra, mas não releu a antiga
+            ler_foto.side_effect = OSError("sem rede")
+            chega()
+            self.assertGreater(o.olhar(), olho.INTERVALO)
+            self.assertEqual(os.listdir(d), [])         # apagada mesmo com falha
+            o.olhar()
+            chega()
+            correndo[0] = False                         # pausou com uma foto pronta
+            o.olhar()
+            self.assertEqual(os.listdir(d), [])
+
+    def test_fotos_so_na_memoria(self):
+        pasta = olho.pasta_da_foto()
+        self.addCleanup(os.rmdir, pasta)
+        with open("/proc/mounts") as f:
+            tipo = {l.split()[1]: l.split()[2] for l in f}
+        self.assertEqual((tipo["/dev/shm"], os.path.dirname(pasta), os.stat(pasta).st_mode & 0o777),
+                         ("tmpfs", "/dev/shm", 0o700))
 
 
 if __name__ == "__main__":

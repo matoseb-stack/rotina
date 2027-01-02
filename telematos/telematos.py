@@ -154,7 +154,6 @@ class App:
             self.f1.start()
         if ler_tela and not simular:
             self.foto = os.path.join(pasta_da_foto(), "tela.jpg")
-            os.makedirs(os.path.dirname(self.foto), mode=0o700, exist_ok=True)
             self.olho = Olho(self.foto, lambda jpeg: ler_tela(jpeg, PELA_TELA.get(self.jogo, "Gran Turismo 7")),
                              self.correndo, self.ao_ler_tela)
             self.olho.start()
@@ -198,10 +197,9 @@ class App:
 
     def fechar(self):
         if self.olho:
-            try:
-                os.unlink(self.foto)
-            except OSError:
-                pass
+            self.olho.parar.set()
+            self.olho.join(1)
+            shutil.rmtree(os.path.dirname(self.foto), ignore_errors=True)
 
     def ao_completar(self, volta):
         try:
@@ -268,9 +266,9 @@ class App:
         comando = [programa]
         if self.olho:
             ajuda = subprocess.run([programa, "--help"], capture_output=True, text=True, timeout=10).stdout
-            if "--foto" not in ajuda:
+            if "--foto-pedida" not in ajuda:
                 raise ValueError("o tela-ps5 instalado é antigo: rode de novo o instalar.sh dele")
-            comando += ["--720", "--foto", self.foto]  # 720p basta para ler os números e pesa menos
+            comando += ["--720", "--foto-pedida", self.foto]  # 720p basta para ler os números e pesa menos
         filho = subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL,
                                  stderr=subprocess.DEVNULL, start_new_session=True)
         threading.Thread(target=filho.wait, daemon=True).start()

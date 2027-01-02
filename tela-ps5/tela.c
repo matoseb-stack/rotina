@@ -21,7 +21,7 @@
 #include <unistd.h>
 
 #define ATRASO_MAX_AUDIO_MS 150
-#define INTERVALO_FOTO_MS 2000
+#define INTERVALO_FOTO_MS 250 // de quanto em quanto tempo ver se pediram uma foto
 
 enum { AVISO_QUADRO, AVISO_SENHA, AVISO_FIM };
 
@@ -46,7 +46,7 @@ typedef struct
 	uint32_t bytes_por_ms;
 	uint32_t evento;
 	SDL_atomic_t quadro_pendente;
-	const char *foto; // onde salvar uma foto da tela de tempos em tempos, ou NULL
+	const char *foto; // arquivo que o TeleMatos cria vazio para pedir uma foto, ou NULL
 	uint32_t foto_ms;
 } Tela;
 
@@ -298,7 +298,10 @@ static bool gravar(const char *caminho, const AVPacket *jpeg)
 		return false;
 	bool ok = write(fd, jpeg->data, jpeg->size) == jpeg->size;
 	ok = close(fd) == 0 && ok;
-	return ok && rename(novo, caminho) == 0; // quem lê nunca vê uma foto pela metade
+	if(ok && rename(novo, caminho) == 0) // quem lê nunca vê uma foto pela metade
+		return true;
+	unlink(novo);
+	return false;
 }
 
 // O vídeo usa 16-235 no brilho e 16-240 na cor; o JPEG usa 0-255.
@@ -306,6 +309,13 @@ static uint8_t ampliar(int v, int meio, int faixa)
 {
 	v = meio ? (v - 128) * 255 / faixa + 128 : (v - 16) * 255 / faixa;
 	return (uint8_t)(v < 0 ? 0 : v > 255 ? 255 : v);
+}
+
+// Só existe foto quando alguém pede: um arquivo vazio é o pedido, e quem pediu apaga depois de ler.
+static bool pediram_foto(const char *caminho)
+{
+	struct stat st;
+	return stat(caminho, &st) == 0 && S_ISREG(st.st_mode) && st.st_size == 0;
 }
 
 static bool fotografar(const char *caminho, const AVFrame *q)
@@ -395,7 +405,7 @@ static bool mostrar(Tela *t, AVFrame *q)
 	{
 		static bool avisou;
 		t->foto_ms = SDL_GetTicks();
-		if(!fotografar(t->foto, q) && !avisou)
+		if(pediram_foto(t->foto) && !fotografar(t->foto, q) && !avisou)
 		{
 			avisou = true;
 			fprintf(stderr, "Não consegui salvar a foto da tela em %s\n", t->foto);
@@ -594,7 +604,7 @@ static int ajuda(int codigo)
 		"  --720        720p em vez de 1080p (mais leve)\n"
 		"  --30         30 quadros por segundo em vez de 60 (mais leve)\n"
 		"  --mudo       sem som\n"
-		"  --foto ARQ   salva em ARQ uma foto da tela a cada 2 segundos (para o TeleMatos)\n"
+		"  --foto-pedida ARQ   quando ARQ existe e está vazio, põe nele uma foto da tela (para o TeleMatos)\n"
 		"  --detalhes   mostra o registro da conexão\n"
 		"\n"
 		"Teclas: F ou F11 = tela cheia, Esc ou Q = sair\n");
@@ -616,7 +626,7 @@ int main(int argc, char **argv)
 			return ajuda(2);
 		else if(!strcmp(argv[i], "--ip") && i + 1 < argc)
 			ip = argv[++i];
-		else if(!strcmp(argv[i], "--foto") && i + 1 < argc)
+		else if(!strcmp(argv[i], "--foto-pedida") && i + 1 < argc)
 			foto = argv[++i];
 		else if(!strcmp(argv[i], "--720"))
 			hd = true;

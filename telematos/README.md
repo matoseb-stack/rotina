@@ -89,6 +89,7 @@ Depois clique em **Ver tela do PS5** na página e deixe a janela aberta durante 
 - A distância do líder só é dita quando o jogo a mostra. O que não estiver na tela ele não fala.
 - Uma posição ganha pode ser ultrapassagem ou parada do adversário no box: ele diz só que você ganhou a posição.
 - As fotos da tela são enviadas à Anthropic, com o que estiver aparecendo nela. No GT7, só com o carro na pista.
+- Elas não ocupam o disco: cada foto fica na memória RAM por menos de um segundo e é apagada assim que é lida.
 - No ACC e no Assetto Corsa, o tempo da volta é salvo depois de aparecer igual em duas leituras. Nos menus, a leitura
   passa a ser a cada 30 segundos. Feche a tela do PS5 quando parar de jogar.
 - São até 450 leituras pagas por hora. Com `--economica`, a leitura usa um modelo mais barato.
