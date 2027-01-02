@@ -131,9 +131,25 @@ quanto o ABS e o controle de tração agiram, turbo, pressão do óleo, tanque, 
 do câmbio, altura, rodas fora do asfalto e categoria. Tudo em **Ao vivo**; em **Análise**, os botões de **Mais medidas**
 ligam os gráficos. O F1 envia uma parte. As voltas antigas não têm esses dados.
 
-O GT7 **não** informa o nome da pista nem as peças instaladas: esses dois continuam sendo anotados por você.
+O GT7 **não** informa as peças instaladas: elas continuam sendo anotadas por você. Também não informa o nome da pista, mas o
+TeleMatos a reconhece pelo formato do traçado quando você completa a primeira volta. Ele conhece 130 das 133 pistas; faltam
+Nurburgring Nordschleife Tourist Layout e Special Stage Route X 400 e 1000. Spa 24h aparece como Spa, porque o asfalto e a
+linha de chegada são os mesmos. Um nome que você escreveu nunca é trocado.
 
 ## Voltas de outros pilotos
+
+### Recorde do GT7
+
+O jogo não deixa baixar os recordes, mas envia a telemetria quando você assiste ao replay de um deles:
+
+1. No GT7, abra a classificação do contra o relógio da pista.
+2. No TeleMatos, em **Recomendações**, clique em **Gravar recorde**.
+3. No PS5, passe o replay do primeiro colocado, com o mesmo carro que você usa, até o fim da volta.
+
+A volta fica salva com o nome do piloto, nunca como sua, e a gravação desliga sozinha. A partir daí, a tabela **Onde frear**
+e o engenheiro usam também os pontos dele. Isso foi testado com um replay simulado, ainda não com um PS5.
+
+### Arquivos
 
 - **Gran Turismo 7:** em **Voltas**, clique em **Importar volta de outro piloto** e abra o CSV que um amigo baixou no TeleMatos dele, ou o arquivo
   JSON de uma volta do [TRACE](https://github.com/ransh2014/gt7telemtrace) ou do
@@ -162,6 +178,9 @@ você ganhou ou perdeu. No fim da volta, compara com a melhor e com a anterior.
 As mensagens também aparecem na página.
 
 ### Onde frear
+
+Cada freada é **forte** (pedal a 75% ou mais), **média** ou **leve** (abaixo de 45%), **em linha reta** ou **já virando**. O
+engenheiro diz isso antes da curva, e na hora fala "Freia!" ou "Freia leve!".
 
 Alguns segundos antes da curva ele diz o ponto ("Curva 6: freie 120 metros antes do ápice, terceira marcha") e, meio
 segundo antes dele, "Freia!". Se você já estiver no freio, ele não fala.
@@ -236,5 +255,5 @@ cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1 teste_treino teste_rivais teste_garagem teste_medidas teste_pistas
 ```

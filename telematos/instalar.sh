@@ -10,7 +10,7 @@ python3 -c 'import sys, sqlite3; sys.exit(sys.version_info < (3, 9))' 2>/dev/nul
 DADOS="${XDG_DATA_HOME:-$HOME/.local/share}"
 APP="$DADOS/telematos/app"
 mkdir -p "$APP" "$DADOS/applications" "$HOME/.local/bin"
-install -m644 analise.py banco.py catalogo.py catalogo.json engenheiro.py treino.py f1.py guia.py importar.py olho.py simulador.py telemetria.py voz.py pagina.html icone.svg "$APP/"
+install -m644 analise.py banco.py catalogo.py catalogo.json pistas.py recorde.py tracados.json.gz LICENCAS.txt engenheiro.py treino.py f1.py guia.py importar.py olho.py simulador.py telemetria.py voz.py pagina.html icone.svg "$APP/"
 install -m755 telematos.py "$APP/"
 ln -sfn "$APP/telematos.py" "$HOME/.local/bin/telematos"
 cat > "$DADOS/applications/telematos.desktop" <<FIM

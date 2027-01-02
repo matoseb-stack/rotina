@@ -38,6 +38,7 @@ VOZES = {
 RITMO = {"cadu": "0.85", "jeff": "0.85"}   # estas falam devagar demais para o rádio
 SISTEMA = "sistema"
 FREIA = "Freia!"
+FREIA_LEVE = "Freia leve!"
 
 
 def modelo(nome, pasta=None):
@@ -159,6 +160,7 @@ class Voz(threading.Thread):
         self.nome = SISTEMA
         self.trava_piper = threading.Lock()
         self.piper = None          # (nome, Piper) aberto; só com a trava_piper
+        self.freia_leve = None
         self.freia = None          # o som de "Freia!", pronto para tocar na hora
         self.no_celular = 0.0      # quando um celular pediu som pela última vez
         self.sons = {}             # os últimos sons mandados para o celular
@@ -201,14 +203,15 @@ class Voz(threading.Thread):
                 for i, frase in enumerate(re.split(r"(?<=[.!?]) (?=[A-ZÀ-Ú])", texto)):
                     self.fila.put((prioridade, self.ordem, i, ate, frase))
 
-    def frear(self):
-        """Diz "Freia!" neste instante, sem entrar na fila nem no histórico."""
+    def frear(self, leve=False):
+        """Diz "Freia!" ou "Freia leve!" neste instante, sem entrar na fila nem no histórico."""
         if not self.ligada or not self.funciona:
             return
         if self.natural:
-            comando = self.freia and self.tocadores[0] + [self.freia]
+            som = self.freia_leve if leve else self.freia
+            comando = som and self.tocadores[0] + [som]
         else:
-            comando = self.comando + [FREIA]
+            comando = self.comando + [FREIA_LEVE if leve else FREIA]
         if not comando:
             return
         with self.trava:
@@ -257,10 +260,10 @@ class Voz(threading.Thread):
         if usar != SISTEMA:
             p = Piper(usar, self.pasta)
             self.piper = usar, p
-            self.freia = p.gerar(FREIA)
+            self.freia, self.freia_leve = p.gerar(FREIA), p.gerar(FREIA_LEVE)
 
     def _largar(self):
-        self.freia = None
+        self.freia = self.freia_leve = None
         if self.piper:
             self.piper[1].fechar()
             self.piper = None

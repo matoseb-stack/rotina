@@ -10,6 +10,7 @@ import zlib
 
 import analise
 import catalogo
+import pistas
 from telemetria import MEDIDAS
 
 ESQUEMA = """
@@ -70,6 +71,7 @@ class Banco:
             if coluna not in [r["name"] for r in self.con.execute(f"PRAGMA table_info({tabela})")]:
                 self.con.execute(f"ALTER TABLE {tabela} ADD COLUMN {coluna} {tipo}")
         self.con.commit()
+        self._batizar()
 
     def fechar(self):
         with self.trava:
@@ -102,6 +104,19 @@ class Banco:
                     self.con.execute(f"UPDATE preparo SET carro=?{', em_uso=0' if usa else ''} WHERE carro=?", (ident, r[0]))
                     self.con.execute("DELETE FROM carro WHERE id=?", (r[0],))
             return achou
+
+    def _batizar(self):
+        """Dá o nome às pistas do GT7 salvas antes de o programa saber reconhecê-las pelo formato."""
+        with self.trava, self.con:
+            for r in self.con.execute(
+                    "SELECT id,tracado,provisorio FROM pista WHERE nome IS NULL AND EXISTS "
+                    f"(SELECT 1 FROM volta WHERE pista=pista.id AND carro<{CARRO_F1})").fetchall():
+                self._reconhecer(r["id"], _abrir(r["tracado"]), r["provisorio"])
+
+    def _reconhecer(self, pista, pontos, largada):
+        nome = pistas.reconhecer([tuple(p) for p in pontos], bool(largada))
+        if nome:
+            self.con.execute("UPDATE pista SET nome=? WHERE id=? AND nome IS NULL", (nome, pista))
 
     # ---------- garagem ----------
 
@@ -238,6 +253,10 @@ class Banco:
                              (volta["carro"], volta.get("nome_carro")))
             if volta.get("nome_pista"):  # o F1 informa; o nome que você escreveu continua valendo
                 self.con.execute("UPDATE pista SET nome=? WHERE id=? AND nome IS NULL", (volta["nome_pista"], pista))
+            elif volta["carro"] < CARRO_F1:
+                r = self._um("SELECT nome,tracado,provisorio FROM pista WHERE id=?", pista)
+                if r["nome"] is None:
+                    self._reconhecer(pista, _abrir(r["tracado"]), r["provisorio"])
             piloto = volta.get("piloto")
             if piloto:
                 r = self._um("SELECT id FROM volta WHERE pista=? AND carro=? AND piloto=? AND tempo_ms=?",
@@ -290,8 +309,13 @@ class Banco:
         with self.trava:
             r = self._um("SELECT v.*, c.nome AS nome_carro FROM volta v JOIN carro c ON c.id=v.carro WHERE v.pista=? "
                          "AND v.piloto IS NOT NULL ORDER BY v.carro<>?, v.tempo_ms LIMIT 1", pista, carro)
-        return r and {"piloto": r["piloto"], "tempo_ms": r["tempo_ms"], "dados": _abrir(r["dados"]),
+        return r and {"id": r["id"], "piloto": r["piloto"], "tempo_ms": r["tempo_ms"], "dados": _abrir(r["dados"]),
                       "outro_carro": r["nome_carro"] or catalogo.carro(r["carro"]) or "outro carro" if r["carro"] != carro else None}
+
+    def traco(self, pista):
+        with self.trava:
+            r = self._um("SELECT tracado FROM pista WHERE id=?", pista)
+        return r and _abrir(r[0])
 
     def nomes(self, pista, carro):
         """Os nomes que você deu, ou None em cada um que ainda não tem."""
@@ -407,15 +431,17 @@ class Banco:
             return r["tempo_ms"] if r else None
 
     def guia(self, ident):
-        """Melhor volta da pista e do carro desta volta, pronta para o acompanhamento ao vivo."""
+        """Melhor volta da pista e do carro desta volta, pronta para o acompanhamento ao vivo.
+
+        Se você ainda não tem nenhuma, a de outro piloto com o mesmo carro."""
         with self.trava:
             # Largada parada distorce o começo: só serve se não houver outra.
-            r = self._um("SELECT o.id, o.pista, o.numero, o.carro, o.largada, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
-                         "AND o.carro=v.carro AND o.piloto IS NULL JOIN pista p ON p.id=v.pista WHERE v.id=? "
-                         "ORDER BY o.valida DESC, o.largada, o.tempo_ms LIMIT 1", ident)
+            r = self._um("SELECT o.id, o.pista, o.numero, o.carro, o.largada, o.piloto, o.dados, p.tracado FROM volta v JOIN volta o ON o.pista=v.pista "
+                         "AND o.carro=v.carro JOIN pista p ON p.id=v.pista WHERE v.id=? "
+                         "ORDER BY o.piloto IS NOT NULL, o.valida DESC, o.largada, o.tempo_ms LIMIT 1", ident)
             if not r:
                 raise LookupError("volta não encontrada")
-            voltas = [{"de": f"volta {r['numero']}", "minha": True, "dados": _abrir(r["dados"])}]
+            voltas = [{"de": r["piloto"] or f"volta {r['numero']}", "minha": not r["piloto"], "dados": _abrir(r["dados"])}]
             if not r["largada"]:
                 voltas += self.para_frear(r["pista"], r["carro"], r["id"], 4)
         g = analise.guia(voltas[0]["dados"], _abrir(r["tracado"]))

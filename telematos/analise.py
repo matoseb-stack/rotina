@@ -191,6 +191,24 @@ def _faixa(v, inicio, fim):
     return range(bisect_left(v["s"], inicio), max(bisect_right(v["s"], fim), bisect_left(v["s"], inicio) + 1))
 
 
+def _tipo_de_freada(v, freou, lento):
+    """(força, com o carro reto?, freio até o ápice?) da freada entre os dois pontos.
+
+    Força: "forte", "média" ou "leve", pelo ponto mais fundo do pedal. Reto: None se a volta não traz a força lateral."""
+    fundo = max(range(freou, lento + 1), key=lambda i: v["freio"][i])
+    pico = v["freio"][fundo]
+    fim = next((i for i in range(lento, freou, -1) if v["freio"][i] > 10), freou)
+    forca = "forte" if pico >= 75 else "média" if pico >= 45 else "leve"
+    reto = None
+    if "gl" in v:
+        # A primeira metade da freada diz como ela começa: virar só no fim é a técnica normal.
+        meio = [abs(v["gl"][i]) for i in range(freou, lento + 1)
+                if v["s"][i] <= (v["s"][freou] + v["s"][fim]) / 2] or [abs(v["gl"][freou])]
+        reto = sum(meio) / len(meio) < 0.5
+    arrasta = v["s"][lento] - v["s"][fim] < 12 and v["s"][fim] - v["s"][freou] > 25
+    return forca, reto, arrasta
+
+
 def frenagens(voltas, curvas):
     """O melhor ponto de freada de cada curva: o da passagem mais rápida por ela, entre as voltas dadas.
 
@@ -205,19 +223,25 @@ def frenagens(voltas, curvas):
             if freou is None or len(faixa) < 5:
                 continue
             lento = min(faixa, key=lambda i: v["vel"][i])
-            if v["vel"][freou] - v["vel"][lento] < 20:
-                continue         # só um alívio: não vale um aviso
+            if lento <= freou or v["vel"][freou] - v["vel"][lento] < 8:
+                continue         # só um toque: não vale um aviso
+            forca, reto, arrasta = _tipo_de_freada(v, freou, lento)
             passagens.append({
                 "tempo": _em(v["s"], v["t"], c["fim"]) - _em(v["s"], v["t"], c["inicio"]), "s": v["s"][freou],
                 "vel": round(v["vel"][freou]), "vmin": round(v["vel"][lento]), "marcha": v["marcha"][lento],
                 "g": round(max(abs(v["gl"][i]) for i in faixa), 2) if "gl" in v else None,
-                "de": volta["de"], "minha": volta["minha"]})
+                "forca": forca, "reto": reto, "arrasta": arrasta, "de": volta["de"], "minha": volta["minha"]})
         if not passagens:
             continue
         m = min(passagens, key=lambda p: p["tempo"])
         minhas = [p for p in passagens if p["minha"]]
+        dele = next((p for p in passagens if not p["minha"]), None)
         media = sum(p["s"] for p in minhas) / len(minhas) if minhas else None
         saida.append({"curva": k + 1, "s": round(m["s"], 1), "antes": max(0, 5 * round((c["apice"] - m["s"]) / 5)),
+                      "forca": m["forca"], "reto": m["reto"], "arrasta": m["arrasta"],
+                      "rival": dele and {"de": dele["de"], "antes": max(0, 5 * round((c["apice"] - dele["s"]) / 5)),
+                                         "vel": dele["vel"], "forca": dele["forca"], "reto": dele["reto"],
+                                         "arrasta": dele["arrasta"]},
                       "vel": m["vel"], "vmin": m["vmin"], "marcha": m["marcha"], "g": m["g"], "de": m["de"],
                       "voce": None if media is None else round(media - m["s"]),
                       "ganho": round(sum(p["tempo"] for p in minhas) / len(minhas) - m["tempo"], 2) if minhas else None})

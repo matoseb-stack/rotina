@@ -139,15 +139,21 @@ class Guia:
         if not alvo or (dica and not dica.startswith("freie uns")):
             return dica
         onde = f"{alvo['antes']} metros antes do ápice"
+        forca = {"forte": " forte", "leve": " leve"}.get(alvo.get("forca"), "")
+        como = {" forte": ", forte", " leve": ", leve"}.get(forca, "")
+        if alvo.get("reto") is not None:
+            forca += " em linha reta" if alvo["reto"] and forca == " forte" else "" if alvo["reto"] else " já virando"
         if dica:
-            return f"freie mais {'tarde' if dica.endswith('tarde') else 'cedo'}, {onde}"
+            return f"freie mais {'tarde' if dica.endswith('tarde') else 'cedo'}, {onde}{como}"
         marcha = MARCHAS[alvo["marcha"] - 1] if 0 < alvo["marcha"] <= len(MARCHAS) else None
-        return f"freie {onde}" + (f", {marcha} marcha" if marcha else "")
+        return f"freie{forca}, {onde}" + (f", {marcha} marcha" if marcha else "")
 
     def hora_de_frear(self, p):
-        """Verdadeiro uma vez por curva, no instante de pisar. Chame depois de `passo`."""
+        """A força da freada ("forte", "média" ou "leve"), uma vez por curva, no instante de pisar; senão, None.
+
+        Chame depois de `passo`."""
         if self.frear == "nada" or self.perdido or self.s is None:
-            return False
+            return None
         for k in (self.k, self.k + 1):
             alvo = self.alvos.get(k)
             if not alvo or k in self.avisadas:
@@ -155,8 +161,9 @@ class Guia:
             falta = (alvo["s"] - self.s) / max(p.vel, 5)
             if falta <= NA_HORA:
                 self.avisadas.add(k)
-                return falta > -0.2 and p.freio <= 10     # já freando ou já passou: cala
-        return False
+                # Já freando ou já passou: cala.
+                return alvo.get("forca", "forte") if falta > -0.2 and p.freio <= 10 else None
+        return None
 
     def _rodas(self, p):
         d = p.mais and p.mais.deslize

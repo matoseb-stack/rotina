@@ -29,6 +29,8 @@ from f1 import PORTA as PORTA_F1, ReceptorF1
 import importar
 from olho import Olho, VoltasLidas, leitor, pasta_da_foto
 import treino
+from guia import Guia
+from recorde import Recordista
 from simulador import Piloto
 from telemetria import PORTA_LOCAL as PORTA_GT7, Receptor, Separador, ler
 
@@ -155,12 +157,22 @@ class Ponte:
 
     def __init__(self, separador, engenheiro):
         self.separador, self.engenheiro = separador, engenheiro
+        self.recordista = None   # gravando um replay: nada conta como volta sua, e o engenheiro cala
 
     def descartar(self):
+        if self.recordista:
+            self.recordista.descartar()
         self.separador.descartar()
         self.engenheiro.ant = None  # outra sessão: combustível e posição começam do zero
 
     def receber(self, p):
+        r = self.recordista
+        if r:
+            r.receber(p)
+            if r.pronto and (p.carregando or not p.na_pista):
+                self.recordista = None     # o replay acabou: volta ao normal
+                self.descartar()
+            return
         self.engenheiro.reabastece = p.nome_carro is None  # só o F1 informa o nome, e nele não há reabastecimento
         self.engenheiro.receber(p)
         self.separador.receber(p)
@@ -189,11 +201,13 @@ class App:
         self.trava_busca = threading.Lock()
         self.lidas = VoltasLidas(self.ao_ler_volta)
         self.pista_agora = None
-        self.f1 = None
+        self.f1 = self.ponte = None
+        self.recorde = None      # o que aconteceu com o último replay gravado
         if simular:
             self.gt7 = Simulado(separador, self.engenheiro, self.ao_rival)
         else:
-            self.gt7 = Receptor(Ponte(separador, self.engenheiro), **portas)
+            self.ponte = Ponte(separador, self.engenheiro)
+            self.gt7 = Receptor(self.ponte, **portas)
             self.gt7.ip = banco.ajuste("ip") or ip_da_tela()
             self.f1 = ReceptorF1(Ponte(self.separador_f1, self.engenheiro), self.ao_placar_f1, porta_f1,
                                   self.ao_rival)
@@ -276,7 +290,7 @@ class App:
             nomes = str(pista or "").strip()[:80], str(carro or "").strip()[:80]
             lidas = [v for v in self.banco.listar_lidas(self.jogo) if (v["pista"], v["carro"]) == nomes]
             tempos = [v["tempo_ms"] for v in lidas if not v["piloto"]]
-            manual = preparo = None
+            manual = preparo = ref = None
             frenagens = []
             locais = {"itens": treino.dos_tempos(tempos), "curvas": []}
             melhor = min(tempos, default=None)
@@ -285,6 +299,7 @@ class App:
             pista, carro = int(pista or 0), int(carro or 0)
             nomes = self.banco.nomes(pista, carro)
             m, outras, pontos = self.banco.para_treino(pista, carro, treino.VOLTAS)
+            r = self.banco.rival(pista, carro)
             locais = treino.das_voltas(m, outras, pontos) if m else {"itens": [], "curvas": []}
             melhor = m and m["tempo_ms"]
             manual = self.banco.manual(carro)
@@ -292,7 +307,7 @@ class App:
                 locais["itens"] += treino.da_embreagem(outras[0] if outras else m)
             locais["itens"] += treino.dos_preparos(self.banco.por_preparo(pista, carro))
             preparo = self.banco.preparo_em_uso(carro)
-            frenagens = []
+            frenagens, rivais = [], []
             if m:
                 curvas = analise.guia(m["dados"], pontos)["curvas"]
                 frenagens = analise.frenagens(
@@ -301,13 +316,19 @@ class App:
                 if outras:
                     locais["itens"] += treino.da_aderencia(analise.comparar(outras[0]["dados"], m["dados"], pontos)["curvas"])
                 locais["itens"] += treino.das_medidas((outras or [m])[:3], curvas, preparo)
-            r = self.banco.rival(pista, carro) if m else None
-            rivais = treino.contra(m, r, pontos) if r else []
-        mostrar = {"voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
+            elif r and not r["outro_carro"]:      # você ainda não andou: mostra como a outra pessoa freia
+                curvas = analise.guia(r["dados"], self.banco.traco(pista))["curvas"]
+                frenagens = analise.frenagens([{"de": r["piloto"], "minha": False, "dados": r["dados"]}], curvas)
+            ref = m["id"] if m else r["id"] if r else None
+            if r:
+                rivais = treino.contra(m, r, pontos) if m else treino.dos_rivais(None, [r])
+        mostrar = {"ref": ref, "voltas": locais["itens"], "rivais": rivais, "frenagens": frenagens, "pista": nomes[0], "carro": nomes[1], "jogo": treino.JOGOS[self.jogo],
                    "internet": self.banco.dicas(self.jogo, *nomes) if all(nomes) else None}
         enviar = {"jogo": treino.JOGOS[self.jogo], "pista": nomes[0], "carro": nomes[1],
                   "cambio_manual_com_embreagem": manual, "modificacoes_do_carro": preparo, "recomendacoes_ja_dadas": locais["itens"],
                   "pontos_de_frenagem": [{"curva": f["curva"], "metros_antes_do_ponto_mais_lento": f["antes"],
+                                          "forca": f["forca"], "em_linha_reta": f["reto"], "aliviando_ate_o_apice": f["arrasta"],
+                                          "medido_em": f["de"], "outro_piloto": f["rival"],
                                           "velocidade_kmh": f["vel"], "marcha": f["marcha"], "minima_kmh": f["vmin"],
                                           "ele_freia_em_media_m_depois": f["voce"]} for f in frenagens], "contra_outro_piloto": rivais,
                   "melhor_volta": treino.relogio(melhor) if melhor else None,
@@ -356,6 +377,41 @@ class App:
             self.novas += 1
         except Exception as e:
             print(f"Não consegui salvar a volta do rival: {e}", file=sys.stderr)
+
+    # ---------- recordes ----------
+
+    def definir_recorde(self, ligar, piloto=""):
+        """Liga a gravação da volta de um replay do GT7. Desliga sozinha depois de gravar uma."""
+        if not self.ponte:
+            raise ValueError("na demonstração não há PS5")
+        r = self.ponte.recordista
+        if ligar and not r:
+            piloto = str(piloto or "").strip()[:40] or "Recorde do GT7"
+            self.recorde = None
+            self.ponte.descartar()
+            self.ponte.recordista = Recordista(lambda volta: self.ao_recorde({**volta, "piloto": piloto}))
+        elif not ligar and r:
+            r.parar()
+            self.ponte.recordista = None
+            self.ponte.descartar()
+            if not r.pronto:
+                self.recorde = {"erro": "Nenhuma volta inteira foi gravada. Deixe o replay passar do começo ao fim da volta."}
+
+    def ao_recorde(self, volta):
+        try:
+            ident = self.banco.salvar(volta)
+            pista = self.banco.pista_da_volta(ident)
+            nomes = self.banco.nomes(pista, volta["carro"])
+            freou = max(a[5] for a in volta["amostras"]) > 10
+            self.recorde = {"id": ident, "pista": pista, "carro": volta["carro"], "texto":
+                            f"Gravei a volta de {volta['piloto']}: {treino.relogio(volta['tempo_ms'])}, "
+                            f"{nomes[0] or 'pista sem nome'}, {nomes[1] or 'carro sem nome'}."
+                            + ("" if freou else " O jogo não informou o freio neste replay, então não dá para ver onde a pessoa freia.")}
+            self.novas += 1
+            self.engenheiro.guia = Guia(self.banco.guia(ident))    # já vale na próxima volta com este carro
+        except Exception as e:
+            self.recorde = {"erro": f"Não consegui salvar a volta do replay: {e}"}
+            print(self.recorde["erro"], file=sys.stderr)
 
     # ---------- celular ----------
 
@@ -435,6 +491,7 @@ class App:
             aviso = f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5, então o engenheiro não fala nele."
         return {"versao": VERSAO, "ip": self.gt7.ip, "le_tela": self.olho is not None, "falta_para_ver": self.falta_para_ver(), "jogo": self.jogo,
                 "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(),
+                "gravando": bool(self.ponte and self.ponte.recordista), "recorde": self.recorde,
                 "celular": self.endereco_celular(), "remoto": False,
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
@@ -688,6 +745,8 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/apagar-preparo":
             if not app.banco.apagar_preparo(int(d.get("id", 0))):
                 raise LookupError("modificações não encontradas")
+        elif caminho == "/api/recorde":
+            app.definir_recorde(bool(d.get("ligar")), d.get("piloto"))
         elif caminho == "/api/olho":
             app.definir_olho(bool(d.get("ligar")))
         elif caminho == "/api/celular":

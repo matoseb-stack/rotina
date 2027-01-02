@@ -103,6 +103,8 @@ details>summary{cursor:pointer;font-weight:600}
 @media(max-width:1000px){.duas{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:820px){.barra{flex-wrap:wrap;padding-top:8px}nav{order:3;flex-basis:100%;padding-bottom:6px}main{padding:14px 10px 40px}.vivos{grid-template-columns:minmax(0,1fr)}#mapa{height:300px}.painel,.cartao{padding:12px}header{position:static}}
 @media(pointer:coarse){button,select,.bt,input:not([type=checkbox],[type=radio]){min-height:44px}nav a{padding:11px 12px}input[type=checkbox],input[type=radio]{width:20px;height:20px}}
+#rquais label{min-width:0;max-width:100%}#rquais select{max-width:100%}
+#frear td:nth-child(3),#frear td:nth-child(10){min-width:11em}
 </style>
 </head>
 <body>
@@ -179,11 +181,13 @@ details>summary{cursor:pointer;font-weight:600}
 
 <section id="v-treino" hidden>
   <section id="rec" class="painel" hidden>
-    <h2>Recomendações</h2><p class="ajuda" id="ralvo"></p>
+    <h2>Recomendações</h2>
+    <div class="linha" id="rquais"><label>Pista <select id="rpista"></select></label><label>Carro <select id="rcarro"></select></label></div>
+    <p class="ajuda" id="ralvo"></p>
     <h3>Das suas voltas</h3><ul id="rvoltas"></ul>
     <label id="lmanual" class="ajuda"><input type="checkbox" id="manual"> Dirijo este carro com embreagem (avisar sobre ponta-taco)</label>
-    <div id="pfrear" hidden><h3>Onde frear</h3><div class="rola"><table id="frear"><thead><tr><th>Curva</th><th class="n">Comece a frear</th><th class="n">Chegando a</th><th class="n">Marcha na curva</th><th class="n">Mínima</th><th class="n">Força lateral</th><th>Você costuma frear</th><th>De onde veio</th></tr></thead><tbody></tbody></table></div>
-      <p class="ajuda">O melhor ponto de cada curva é o da passagem mais rápida por ela, entre suas voltas recentes, a sua melhor e a de um rival com o mesmo carro. A distância é até o ápice, o ponto mais lento da curva. Clique em uma curva para ver o trecho em Análise.</p></div>
+    <div id="pfrear" hidden><h3>Onde frear</h3><div class="rola"><table id="frear"><thead><tr><th>Curva</th><th class="n">Comece a frear</th><th>Como frear</th><th class="n">Chegando a</th><th class="n">Marcha na curva</th><th class="n">Mínima</th><th class="n">Força lateral</th><th>Você costuma frear</th><th>De onde veio</th><th id="threcorde">Outro piloto</th></tr></thead><tbody></tbody></table></div>
+      <p class="ajuda">O melhor ponto de cada curva é o da passagem mais rápida por ela, entre suas voltas recentes, a sua melhor e a de um rival com o mesmo carro. A distância é até o ápice, o ponto mais lento da curva. Forte é o pedal a 75% ou mais; leve, abaixo de 45%. Em linha reta: a freada começa antes de virar. Clique em uma curva para ver o trecho em Análise.</p></div>
     <h3>Contra outros pilotos</h3><ul id="rrivais"></ul>
     <h3 id="rquando">Da internet</h3><ul id="rinternet"></ul>
     <div class="linha"><button id="buscar" class="forte"></button><a id="ryoutube" target="_blank" rel="noopener noreferrer">Vídeos no YouTube</a><a id="rgoogle" target="_blank" rel="noopener noreferrer">Pesquisar no Google</a></div>
@@ -191,6 +195,10 @@ details>summary{cursor:pointer;font-weight:600}
       <code>read -rsp "Chave da API: " ANTHROPIC_API_KEY &amp;&amp; export ANTHROPIC_API_KEY &amp;&amp; ~/.local/bin/telematos</code></div>
     <p class="ajuda" id="ravisos"></p>
   </section>
+  <form id="frecorde" class="painel" hidden><h3>Recorde do GT7</h3>
+    <p class="ajuda">O jogo não deixa baixar os recordes, mas envia a volta quando você assiste ao replay dela. No GT7, abra a classificação do contra o relógio desta pista. Aqui, clique em Gravar recorde. Depois, no PS5, passe o replay do primeiro colocado até o fim. Para os pontos de freada valerem para você, escolha um replay com o mesmo carro.</p>
+    <div class="linha"><input id="nrecorde" maxlength="40" placeholder="Nome do piloto (opcional)" aria-label="Nome do piloto" autocomplete="off"><button id="brecorde" class="forte">Gravar recorde</button></div>
+    <p class="ajuda" id="srecorde" role="status"></p></form>
 </section>
 
 <section id="v-recordes" hidden><div class="cab"><h2>Recordes</h2><input id="qrec" type="search" placeholder="Procurar pista ou carro" aria-label="Procurar pista ou carro"></div><div class="painel rola" id="trec"></div></section>
@@ -467,6 +475,7 @@ async function recarregar(seguir){
   for(const i of ['bfiltros','eu','fsalvar','importar'])$(i).hidden=pelaTela;
   $('lidas').hidden=!pelaTela||!dados.lidas.length;
   $(pelaTela?'v-voltas':'v-treino').append($('rec'));
+  $('frecorde').hidden=jogo!=='gt7';
   garagem();seletores();if(pelaTela)$('salvos').hidden=$('fapagar').hidden=true;
   if(primeira){const p=dados.filtros.findIndex(f=>f.padrao);if(p>=0){$('salvos').value=p;porCampos(dados.filtros[p].campos);$('fapagar').hidden=false}}
   listar();resumos();
@@ -710,20 +719,42 @@ function radio(r){
   $('avisoradio').textContent=[!r.tem_voz&&'Para ouvir, escolha uma voz em Ajustes.',r.ia&&(r.ia_falhou?'A IA falhou na última volta: usei o texto padrão.':'Comentários da IA ligados.'),r.aviso].filter(Boolean).join(' ');
 }
 // Jogo sem telemetria usa os nomes escritos; nos outros, a pista e o carro da volta aberta.
-const alvo=()=>pelaTela?{pista:$('apista').value.trim(),carro:$('acarro').value.trim()}:{pista:volta(a)?.pista,carro:volta(a)?.carro};
-let pedidoRec=0;
+let rp=null,rc=null,rde=null,rref=null;
+const alvo=()=>pelaTela?{pista:$('apista').value.trim(),carro:$('acarro').value.trim()}:{pista:rp,carro:rc};
+// Pistas em que há voltas e, em cada uma, só os carros usados nela. Abrir outra volta em Análise leva junto.
+function quais(){
+  const l=pelaTela?dados.lidas.filter(v=>v.pista&&v.carro):dados.voltas,nome=(t,v)=>pelaTela?v:t==='p'?dados.pistas[v]:dados.carros[v];
+  if(!pelaTela){const v=volta(a);if(v&&rde!==a){rde=a;rp=v.pista;rc=v.carro}
+    if(!l.some(v=>v.pista==rp&&v.carro==rc)){const v=volta(a)||l[0];rp=v?.pista;rc=v?.carro}}
+  const t=alvo(),ps=[...new Set(l.map(v=>v.pista))],cs=[...new Set(l.filter(v=>String(v.pista)===String(t.pista)).map(v=>v.carro))];
+  const junta=(v,tipo)=>{const n=l.filter(o=>tipo==='p'?o.pista===v:o.carro===v&&String(o.pista)===String(t.pista)).length;return[v,`${nome(tipo,v)} (${plural(n,'volta','voltas')})`]};
+  const por=(x,y)=>x[1].localeCompare(y[1]);
+  $('rquais').hidden=!ps.length;
+  for(const[e,m,v]of[[$('rpista'),ps.map(v=>junta(v,'p')),t.pista],[$('rcarro'),cs.map(v=>junta(v,'c')),t.carro]]){opcoes(e,m.sort(por));e.value=v??''}
+}
+function escolherAlvo(pista,carro){
+  const l=(pelaTela?dados.lidas:dados.voltas).filter(v=>String(v.pista)===String(pista));
+  if(!l.some(v=>String(v.carro)===String(carro)))carro=l.find(v=>v.carro)?.carro;
+  if(pelaTela){$('apista').value=pista;$('acarro').value=carro??''}else{rp=pista;rc=carro}
+  return recomendar();
+}
+const comoFreia=f=>{const t=[f.forca[0].toUpperCase()+f.forca.slice(1)];if(f.reto!=null)t.push(f.reto?'em linha reta':'já virando');if(f.arrasta)t.push('aliviando até o ápice');return t.join(', ')};
+let pedidoRec=0,gravando=false,mostrado;
 async function recomendar(){
+  quais();
   const t=alvo(),n=++pedidoRec,ok=t.pista&&t.carro;
   if(!ok){$('rec').hidden=true;return}
   const r=await api('recomendar?'+new URLSearchParams(t));
   if(n!==pedidoRec)return;
-  $('rec').hidden=false;
+  $('rec').hidden=false;rref=r.ref;
   $('rvoltas').replaceChildren(...(r.voltas.length?r.voltas:['Faça mais uma volta completa para aparecerem aqui.']).map(x=>el('li',{textContent:x})));
   $('pfrear').hidden=!r.frenagens?.length;
-  $('frear').querySelector('tbody').replaceChildren(...(r.frenagens||[]).map(f=>el('tr',{className:'vai',onclick:tentar(async()=>{await analisar(a,refs);const u=c?.curvas[f.curva-1];if(u){zoom=[u.inicio,u.fim];desenhar()}})},cel(el('button',{className:'t',textContent:f.curva,ariaLabel:`Ver a curva ${f.curva} em Análise`})),cel(num(f.antes)+' m antes','n'),cel(num(vel(f.vel))+' '+un().vel,'n'),cel(f.marcha?f.marcha+'ª':'–','n'),cel(num(vel(f.vmin))+' '+un().vel,'n'),cel(f.g==null?'–':num(f.g,2)+' G','n'),
-    cel(f.voce==null?'–':Math.abs(f.voce)<5?'no ponto':`${Math.abs(f.voce)} m ${f.voce<0?'mais cedo':'mais tarde'}`),cel(f.de))));
-  $('rrivais').replaceChildren(...(r.rivais.length?r.rivais:[{gt7:'Nenhuma volta importada nesta pista. Peça a um amigo o CSV da volta dele, baixado no TeleMatos, ou importe, em Voltas, um arquivo do TRACE ou do GT7 Datalogger.',f1:'No Contra o Relógio, escolha um rival na classificação do jogo e dê uma volta: a dele aparece aqui. Também dá para importar o CSV de um amigo.'}[jogo]||'Anote acima o tempo de outro piloto, com o nome dele, para comparar.']).map(x=>el('li',{textContent:x})));
-  $('ralvo').textContent=pelaTela?'':`${nomeP(volta(a))} · ${nomeC(volta(a))}. Para mudar, abra outra volta em Voltas.`;$('lmanual').hidden=jogo!=='gt7';$('manual').checked=!pelaTela&&dados.manuais.includes(volta(a)?.carro);
+  const dele=(r.frenagens||[]).find(f=>f.rival)?.rival.de,temRival=!!dele&&r.frenagens.some(f=>f.voce!=null);
+  $('threcorde').hidden=!temRival;$('threcorde').textContent=dele||'';
+  $('frear').querySelector('tbody').replaceChildren(...(r.frenagens||[]).map(f=>el('tr',{className:'vai',onclick:tentar(async()=>{await analisar(rref);const u=c?.curvas[f.curva-1];if(u){zoom=[u.inicio,u.fim];desenhar()}})},cel(el('button',{className:'t',textContent:f.curva,ariaLabel:`Ver a curva ${f.curva} em Análise`})),cel(num(f.antes)+' m antes','n'),cel(comoFreia(f)),cel(num(vel(f.vel))+' '+un().vel,'n'),cel(f.marcha?f.marcha+'ª':'–','n'),cel(num(vel(f.vmin))+' '+un().vel,'n'),cel(f.g==null?'–':num(f.g,2)+' G','n'),
+    cel(f.voce==null?'–':Math.abs(f.voce)<5?'no ponto':`${Math.abs(f.voce)} m ${f.voce<0?'mais cedo':'mais tarde'}`),cel(f.de),...temRival?[cel(f.rival?`${num(f.rival.antes)} m antes. ${comoFreia(f.rival)}`:'–')]:[])));
+  $('rrivais').replaceChildren(...(r.rivais.length?r.rivais:[{gt7:'Nenhuma volta de outro piloto nesta pista. Grave o recorde, no quadro acima, peça a um amigo o CSV da volta dele, baixado no TeleMatos, ou importe, em Voltas, um arquivo do TRACE ou do GT7 Datalogger.',f1:'No Contra o Relógio, escolha um rival na classificação do jogo e dê uma volta: a dele aparece aqui. Também dá para importar o CSV de um amigo.'}[jogo]||'Anote acima o tempo de outro piloto, com o nome dele, para comparar.']).map(x=>el('li',{textContent:x})));
+  $('ralvo').textContent=pelaTela?'':'Cada pista e cada carro têm as suas. Escolha acima.';$('lmanual').hidden=jogo!=='gt7';$('manual').checked=!pelaTela&&dados.manuais.includes(+rc);
   $('rquando').textContent='Da internet'+(r.internet?' · '+quando(r.internet.quando):'');
   const semNome=!r.pista||!r.carro;
   $('rinternet').replaceChildren(...r.internet?r.internet.itens.map(x=>el('li',{},el('b',{textContent:x.titulo+'. '}),x.texto,
@@ -747,14 +778,18 @@ async function vigiar(){
     const e=await api('estado'),v=e.vivo;
     if(jogo!==e.jogo){
       if(jogo)for(const i of ['apista','acarro','atempo','apiloto'])$(i).value='';
-      jogo=e.jogo;pelaTela=jogo==='acc'||jogo==='ac';novas=null;a=null;refs=[];fixa=false;sujo=false;marcadas.clear();$('pista').value=$('carro').value='';
+      jogo=e.jogo;pelaTela=jogo==='acc'||jogo==='ac';novas=null;a=null;rp=rc=rde=null;refs=[];fixa=false;sujo=false;marcadas.clear();$('pista').value=$('carro').value='';
       for(const q of document.querySelectorAll('[data-jogo]'))q.ariaSelected=String(q.dataset.jogo===jogo);
       for(const f of arrumar)f();
       mostrarVista()}
     $('olho').checked=e.le_tela;$('olho').disabled=e.remoto;$('lolho').hidden=e.simular||jogo==='f1';
+    gravando=e.gravando;$('brecorde').disabled=e.simular;$('brecorde').textContent=gravando&&!e.recorde?'Parar de gravar':gravando?'Voltar a gravar as minhas voltas':'Gravar recorde';
+    const sr=gravando&&!e.recorde?(e.recebendo?'Gravando o replay. Deixe a volta ir até o fim.':'Pronto. Passe o replay no PS5.'):e.recorde?.erro||(e.recorde?e.recorde.texto+(gravando?' Saia do replay antes de dirigir.':''):e.simular?'Na demonstração não há PS5.':'');
+    if($('srecorde').textContent!==sr)$('srecorde').textContent=sr;
+    if(e.recorde?.id&&e.recorde.id!==mostrado){const primeira=mostrado===undefined;mostrado=e.recorde.id;if(!primeira||e.gravando){rde=a;rp=e.recorde.pista;rc=e.recorde.carro}}else if(mostrado===undefined)mostrado=null;
     chave(e.busca);$('meuip').textContent=e.meu_ip||'deste computador';
     $('vivo').className=e.recebendo?'sim':'';
-    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${num(vel(v.vel))} ${un().vel}`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5 em Ajustes');
+    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(e.gravando?'Assistindo ao replay':v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${num(vel(v.vel))} ${un().vel}`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Anote suas voltas'):jogo==='f1'||e.ip?'Esperando o jogo…':'Informe o IP do PS5 em Ajustes');
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
     $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
     radio(e.radio);
@@ -781,7 +816,10 @@ $('arquivo').onchange=tentar(async()=>{
   if(!r.ok)throw Error(j.erro);
   await recarregar();const v=volta(j.id),minha=melhorDe(minhas(dados.voltas).filter(o=>o.pista===v.pista));
   await(minha?analisar(minha.id,[v.id]):analisar(v.id))});
-$('manual').onchange=tentar(async()=>{const v=volta(a);if(v){await api('manual',{id:v.carro,manual:$('manual').checked});dados.manuais=(await api('voltas')).manuais;await recomendar()}});
+$('rpista').onchange=tentar(()=>escolherAlvo($('rpista').value,alvo().carro));
+$('rcarro').onchange=tentar(()=>escolherAlvo(alvo().pista,$('rcarro').value));
+$('frecorde').onsubmit=tentar(()=>api('recorde',{ligar:!gravando,piloto:$('nrecorde').value}));
+$('manual').onchange=tentar(async()=>{if(rc!=null){await api('manual',{id:+rc,manual:$('manual').checked});dados.manuais=(await api('voltas')).manuais;await recomendar()}});
 $('selfrear').onchange=tentar(()=>api('radio',{frear:$('selfrear').value}));
 $('qual').onchange=tentar(async()=>{const nome=$('qual').value;$('qual').blur();if(nome)await api('voz',{nome})});
 $('ouvir').onclick=tentar(()=>api('ouvir',{}));

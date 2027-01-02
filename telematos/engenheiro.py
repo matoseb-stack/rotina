@@ -92,7 +92,7 @@ def perguntar_ia(dados, chave):
 class Engenheiro:
     def __init__(self, dizer, ia=None, duracao_min=0, mandar_frear=None):
         self.dizer = dizer
-        self.mandar_frear = mandar_frear or (lambda: None)  # diz "Freia!" na hora
+        self.mandar_frear = mandar_frear or (lambda leve: None)  # diz "Freia!" ou "Freia leve!" na hora
         self.frear = "tudo"             # ver Guia.frear
         self.ia = ia                    # função que recebe os dados da volta e devolve o texto
         self.duracao_min = duracao_min  # corrida por tempo: o jogo não informa, o piloto digita
@@ -151,8 +151,9 @@ class Engenheiro:
         fala = g.passo(self.tempo - self.t_volta, p)
         if fala:
             self.dizer(fala, False, 3)  # atrasada, já seria sobre outra curva
-        if g.hora_de_frear(p):
-            self.mandar_frear()
+        forca = g.hora_de_frear(p)
+        if forca:
+            self.mandar_frear(forca == "leve")
 
     def _media(self):
         return sum(self.consumos) / len(self.consumos) if self.consumos else 0.0

@@ -156,7 +156,7 @@ class Frear(unittest.TestCase):
                     avisos.append(x)
             return ditas, avisos
         ditas, avisos = andar("tudo")
-        self.assertEqual(ditas[0][1], "Curva 1: freie 105 metros antes do ápice, terceira marcha.")
+        self.assertEqual(ditas[0][1], "Curva 1: freie forte, 105 metros antes do ápice, terceira marcha.")
         self.assertEqual(len(avisos), 1)
         self.assertAlmostEqual(500 - avisos[0], 0.5 * 200 / 3.6, delta=2)    # meio segundo antes
         self.assertEqual(andar("tudo", freio=50)[1], [])                     # ele já está freando
