@@ -439,7 +439,7 @@ class App:
                 "busca": {**self.busca, "tem_chave": bool(self.chave)}, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
                 "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
-                          "tem_voz": self.voz.funciona, "qual": self.voz.nome, "vozes": self.voz.opcoes(),
+                          "tem_voz": self.voz.funciona, "natural": self.voz.natural, "qual": self.voz.nome, "vozes": self.voz.opcoes(),
                           "baixando": self.voz.baixando, "falha_voz": self.voz.falha, "frear": self.engenheiro.frear, "duracao": self.engenheiro.duracao_min,
                           "ia": self.engenheiro.ia is not None, "ia_falhou": self.engenheiro.ia_falhou,
                           "ao_vivo": self.engenheiro.ao_vivo, "posicao": self.engenheiro.posicao,
@@ -553,9 +553,10 @@ class Pedido(BaseHTTPRequestHandler):
     def _responder(self, codigo, corpo, tipo="application/json", **extra):
         if tipo == "application/json":
             corpo = json.dumps(corpo, ensure_ascii=False)
-        corpo = corpo.encode()
+        if isinstance(corpo, str):
+            corpo, tipo = corpo.encode(), tipo + "; charset=utf-8"
         self.send_response(codigo)
-        self.send_header("Content-Type", tipo + "; charset=utf-8")
+        self.send_header("Content-Type", tipo)
         self.send_header("Content-Length", str(len(corpo)))
         self.send_header("Cache-Control", "no-store")
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -613,6 +614,8 @@ class Pedido(BaseHTTPRequestHandler):
             self._responder(200, banco.comparar(int(q.get("a", 0)), int(q.get("b", 0))))
         elif url.path == "/api/recomendar":
             self._responder(200, self.app.recomendar(q.get("pista"), q.get("carro"))[0])
+        elif url.path == "/api/fala":
+            self._responder(200, self.app.voz.som(int(q.get("n", -1))), "audio/wav")
         elif url.path == "/api/csv":
             n = int(q.get("id", 0))
             self._responder(200, banco.csv(n), "text/csv",

@@ -676,10 +676,23 @@ for(const p of document.querySelectorAll('[data-painel]')){const n=p.dataset.pai
 
 // ---------- engenheiro e recomendações ----------
 let fala=-1;
+const somAqui=new Audio(),filaAqui=[],MUDO='data:audio/wav;base64,UklGRnQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YVAAAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgA==';let tocaAqui=false,natural=false;
+function calarAqui(){filaAqui.length=0;tocaAqui=false;somAqui.pause();window.speechSynthesis?.cancel()}
+async function proximaAqui(){
+  const m=filaAqui.shift();tocaAqui=!!m;if(!m)return;
+  try{const r=await fetch('/api/fala?n='+m.n);if(!r.ok)throw 0;const b=await r.blob();
+    if(!$('vozaqui').checked)return calarAqui();
+    URL.revokeObjectURL(somAqui.src);somAqui.src=URL.createObjectURL(b);await somAqui.play()}catch{proximaAqui()}}
+somAqui.onended=proximaAqui;
+// O celular só deixa tocar sozinho depois de um toque: este som mudo, no toque, libera os próximos.
+function ligarAqui(){if(!natural)return falarAqui([{texto:'Rádio ligado.'}]);filaAqui.push({n:0});tocaAqui=true;somAqui.src=MUDO;somAqui.play().catch(proximaAqui)}
+// A voz do aparelho é robótica: só serve se o computador não tiver a natural.
 function falarAqui(ms){
-  for(const m of ms){const f=new SpeechSynthesisUtterance(m.texto);f.lang='pt-BR';f.rate=1.1;if(m.urgente)speechSynthesis.cancel();speechSynthesis.speak(f)}}
+  for(const m of ms){
+    if(natural){if(m.urgente)calarAqui();filaAqui.push(m);if(!tocaAqui)proximaAqui()}
+    else if(window.speechSynthesis){const f=new SpeechSynthesisUtterance(m.texto);f.lang='pt-BR';f.rate=1.1;if(m.urgente)speechSynthesis.cancel();speechSynthesis.speak(f)}}}
 function radio(r){
-  const u=r.mensagens.at(-1)?.n??0;
+  const u=r.mensagens.at(-1)?.n??0;natural=r.natural;
   if(fala>=0&&u>fala&&$('vozaqui').checked)falarAqui(r.mensagens.filter(m=>m.n>fala).slice(-2));
   if(u!==fala){fala=u;$('falas').replaceChildren(...r.mensagens.length?r.mensagens.slice().reverse().map(m=>el('li',{className:m.urgente?'u':''},
     el('time',{textContent:new Date(m.hora*1000).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}),m.texto)):[el('li',{textContent:'Em silêncio até você entrar na pista.'})])}
@@ -747,7 +760,7 @@ async function vigiar(){
     radio(e.radio);
     $('celular').hidden=!e.celular;$('ecelular').textContent=e.celular||'';
     $('bcelular').parentNode.hidden=e.remoto;$('bcelular').hidden=!!e.celular;$('cencerrar').hidden=e.remoto;if(e.remoto)$('rchave').hidden=true;
-    $('lvozaqui').hidden=!e.remoto||!('speechSynthesis'in window);
+    $('lvozaqui').hidden=!e.remoto;
     if(e.erro)erro(e.erro);
     if(novas!==e.novas){const seguir=novas!=null&&!fixa&&vista!=='analise'||novas!=null&&!fixa&&a===dados.voltas[0]?.id;novas=e.novas;await recarregar(seguir)}
   }catch(x){if(!(x instanceof TypeError&&/fetch|network/i.test(x.message)))console.error(x);$('vivo').className='';$('vivo').lastChild.textContent='O programa foi encerrado. Abra de novo pelo menu.'}
@@ -772,7 +785,7 @@ $('manual').onchange=tentar(async()=>{const v=volta(a);if(v){await api('manual',
 $('selfrear').onchange=tentar(()=>api('radio',{frear:$('selfrear').value}));
 $('qual').onchange=tentar(async()=>{const nome=$('qual').value;$('qual').blur();if(nome)await api('voz',{nome})});
 $('ouvir').onclick=tentar(()=>api('ouvir',{}));
-$('vozaqui').onchange=()=>{if($('vozaqui').checked)falarAqui([{texto:'Rádio ligado.'}]);else speechSynthesis.cancel()};
+$('vozaqui').onchange=()=>{if($('vozaqui').checked)ligarAqui();else calarAqui()};
 $('bcelular').onclick=tentar(()=>api('celular',{ligar:true}));
 $('fcelular').onclick=tentar(async()=>{if(confirm('Desligar? O endereço atual deixa de funcionar.'))await api('celular',{ligar:false})});
 for(const t of ['pista','carro'])$('f'+t).onsubmit=tentar(async()=>{

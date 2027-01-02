@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""A voz do engenheiro: Piper, uma voz neural que roda no próprio computador, ou o espeak-ng de reserva.
+"""A voz do engenheiro: Piper, uma voz neural que roda no próprio computador, ou o espeak-ng se não houver nenhuma instalada.
 
 Rode `python3 voz.py faber` para baixar uma voz. O Piper (licença MIT) vem de github.com/rhasspy/piper, e as vozes, de
 github.com/k2-fsa/sherpa-onnx. Cada arquivo é conferido pelo SHA-256.
@@ -95,11 +95,8 @@ def baixar(nome, pasta=None):
                     os.replace(os.path.join(tmp, "m"), modelo(nome, pasta) + fim)
 
 
-def achar_tocador():
-    for nome, comando in (("paplay", ["paplay"]), ("pw-play", ["pw-play"]), ("aplay", ["aplay", "-q"])):
-        if shutil.which(nome):
-            return comando
-    return None
+def achar_tocadores():
+    return [c for c in (["paplay"], ["pw-play"], ["aplay", "-q"]) if shutil.which(c[0])]
 
 
 def achar_sistema():
@@ -143,43 +140,55 @@ class Piper:
 
 
 class Voz(threading.Thread):
-    """Fala uma mensagem por vez. As urgentes passam na frente, e o aviso de freada corta as comuns."""
-    VALIDADE = 30  # segundos: mensagem comum velha não serve mais
+    """Fala uma mensagem por vez. As urgentes passam na frente, e o aviso de freada corta as comuns.
 
-    def __init__(self, ligada=True, comando=None, nome=None, pasta=None, tocador=None):
+    A voz do sistema, robótica, só entra se não houver nenhuma natural instalada: uma falha não muda a voz."""
+    VALIDADE = 30  # segundos: mensagem comum velha não serve mais
+    RADIO = "Rádio ligado. Estou com você!"     # a mensagem 0, para testar o som no celular
+
+    def __init__(self, ligada=True, comando=None, nome=None, pasta=None, tocadores=None):
         super().__init__(daemon=True)
         self.ligada = ligada
         self.pasta = pasta
-        self.tocador = tocador or achar_tocador()
+        self.tocadores = achar_tocadores() if tocadores is None else tocadores
         self.comando = comando or achar_sistema()
         self.fila = queue.PriorityQueue()
         self.ordem = 0
         self.trava = threading.Lock()
         self.historico = deque(maxlen=30)
         self.nome = SISTEMA
-        self.piper = None          # só a thread da voz mexe nele
+        self.trava_piper = threading.Lock()
+        self.piper = None          # (nome, Piper) aberto; só com a trava_piper
         self.freia = None          # o som de "Freia!", pronto para tocar na hora
+        self.no_celular = 0.0      # quando um celular pediu som pela última vez
+        self.sons = {}             # os últimos sons mandados para o celular
         self.tocando = self.aviso = None
         self.comum = True
+        self.cortada = False
         self.falha = None
         self.baixando = None
         if not comando:
             self.escolher(nome)
 
     @property
+    def natural(self):
+        return self.nome != SISTEMA
+
+    @property
     def funciona(self):
-        return self.comando is not None or self.nome != SISTEMA
+        return bool(self.tocadores) if self.natural else self.comando is not None
 
     def opcoes(self):
         prontas = instaladas(self.pasta)
-        return [{"id": i, "nome": v[0], "instalada": i in prontas} for i, v in VOZES.items()] + (
-            [{"id": SISTEMA, "nome": "Do sistema, robótica", "instalada": True}] if self.comando else [])
+        return [{"id": i, "nome": v[0], "instalada": i in prontas} for i, v in VOZES.items()]
 
     def escolher(self, nome):
         """Usa esta voz, se estiver instalada; senão, a primeira que houver."""
-        prontas = instaladas(self.pasta) if self.tocador else []
-        self.nome = nome if nome in prontas or (nome == SISTEMA and self.comando) else (prontas + [SISTEMA])[0]
-        self.falha = None
+        prontas = instaladas(self.pasta)
+        self.nome = nome if nome in prontas else (prontas + [SISTEMA])[0]
+        self.falha = (None if self.natural and self.tocadores else
+                      "Falta um programa para tocar o som: sudo apt-get install -y alsa-utils" if self.natural else
+                      "A voz natural não está instalada. Escolha uma na lista para baixar.")
         self.fila.put((-1, 0, 0, 0, None))     # acorda a thread para carregar a voz
 
     def dizer(self, texto, urgente=False, validade=VALIDADE):
@@ -196,11 +205,15 @@ class Voz(threading.Thread):
         """Diz "Freia!" neste instante, sem entrar na fila nem no histórico."""
         if not self.ligada or not self.funciona:
             return
-        comando = self.tocador + [self.freia] if self.freia else self.comando and self.comando + [FREIA]
+        if self.natural:
+            comando = self.freia and self.tocadores[0] + [self.freia]
+        else:
+            comando = self.comando + [FREIA]
         if not comando:
             return
         with self.trava:
             if self.tocando and self.comum:
+                self.cortada = True
                 self.tocando.terminate()
             try:
                 self.aviso = self._abrir(comando)
@@ -216,14 +229,16 @@ class Voz(threading.Thread):
         return subprocess.Popen(comando, stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
     def _tocar(self, comando, comum):
+        """Devolve (código de saída, se o "Freia!" cortou). Cortado, cada tocador sai com um código."""
         if self.aviso:
             self._esperar(self.aviso)       # não fala por cima do "Freia!"
         with self.trava:
+            self.cortada = False
             self.tocando, self.comum = self._abrir(comando), comum
         codigo = self._esperar(self.tocando)
         with self.trava:
             self.tocando = None
-        return codigo
+            return codigo, self.cortada
 
     @staticmethod
     def _esperar(filho):
@@ -234,59 +249,92 @@ class Voz(threading.Thread):
             return filho.wait()
 
     def _carregar(self):
-        """Abre a voz escolhida, se ainda não é a que está aberta."""
-        usar = self.nome if self.ligada else SISTEMA
+        """Abre a voz escolhida, se ainda não é a que está aberta. Chame com a trava_piper."""
+        usar = self.nome if self.ligada or time.monotonic() - self.no_celular < 60 else SISTEMA
         if (self.piper[0] if self.piper else SISTEMA) == usar:
             return
-        if self.piper:
-            self.freia = None
-            self.piper[1].fechar()
-            self.piper = None
+        self._largar()
         if usar != SISTEMA:
             p = Piper(usar, self.pasta)
             self.piper = usar, p
             self.freia = p.gerar(FREIA)
 
+    def _largar(self):
+        self.freia = None
+        if self.piper:
+            self.piper[1].fechar()
+            self.piper = None
+
+    def _gerar(self, texto):
+        """O arquivo de som da frase. Se o Piper parou, abre de novo e tenta mais uma vez."""
+        with self.trava_piper:
+            for ultima in (False, True):
+                try:
+                    self._carregar()
+                    return self.piper[1].gerar(texto) if self.piper else None
+                except (OSError, ValueError):
+                    self._largar()
+                    if ultima:
+                        raise
+
     def _natural(self, texto, comum):
-        som = self.piper[1].gerar(texto)
+        """Devolve se a frase foi cortada."""
+        som = self._gerar(texto)
+        if not som:
+            return False
         try:
-            return self._tocar(self.tocador + [som], comum)
+            for _ in self.tocadores:
+                codigo, cortada = self._tocar(self.tocadores[0] + [som], comum)
+                if cortada or codigo == 0:
+                    return cortada
+                self.tocadores = self.tocadores[1:] + self.tocadores[:1]    # este não conseguiu: tenta o próximo
+            raise OSError("nenhum programa conseguiu tocar o som")
         finally:
             os.unlink(som)
+
+    def som(self, n):
+        """A mensagem `n` do histórico em WAV, na voz natural, para o celular tocar."""
+        texto = self.RADIO if n == 0 else next((m["texto"] for m in self.mensagens() if m["n"] == n), None)
+        if texto is None or not self.natural:
+            raise LookupError("som não encontrado")
+        self.no_celular = time.monotonic()
+        chave = self.nome, n
+        if chave not in self.sons:
+            try:
+                arquivo = self._gerar(texto)
+            except (OSError, ValueError) as e:
+                raise LookupError("a voz natural não respondeu") from e
+            with open(arquivo, "rb") as f:
+                dados = f.read()
+            os.unlink(arquivo)
+            self.sons = dict([*self.sons.items()][-3:] + [(chave, dados)])
+        return self.sons[chave]
 
     def run(self):
         while True:
             item = self.fila.get()
             prioridade, _, _, ate, texto = item
             try:
-                self._carregar()
-                if texto is None or not self.ligada or (prioridade and time.monotonic() > ate):
+                if texto is None or not self.ligada:
+                    with self.trava_piper:
+                        self._carregar()
+                elif prioridade and time.monotonic() > ate:
                     continue
-                if self.piper:
-                    codigo = self._natural(texto, bool(prioridade))
-                    if codigo > 0:
-                        raise OSError("não consegui tocar o som")
-                    if codigo < 0:       # cortada pelo "Freia!": repete, se ainda der tempo
-                        self.fila.put(item)
-                    continue
+                elif self.natural:
+                    if self._natural(texto, bool(prioridade)):
+                        self.fila.put(item)      # cortada pelo "Freia!": repete, se ainda der tempo
+                    self.falha = None
+                elif self.comando:
+                    self._tocar(self.comando + [texto], bool(prioridade))
             except (OSError, ValueError) as e:
-                print(f"A voz natural falhou, usando a do sistema: {e}", file=sys.stderr)
-                self.falha = "A voz natural falhou: estou usando a do sistema."
-                self.nome = SISTEMA
-            if texto is None or not self.comando:
-                continue
-            try:
-                self._tocar(self.comando + [texto], bool(prioridade))
-            except OSError as e:
                 print(f"A voz falhou: {e}", file=sys.stderr)
+                self.falha = "O engenheiro não conseguiu falar a última mensagem. Confira o som do computador."
 
     def pedir(self, nome):
         """Troca de voz. Se ela não está no computador, baixa antes, em segundo plano."""
-        if nome not in VOZES and not (nome == SISTEMA and self.comando):
+        if nome not in VOZES:
             raise ValueError("voz desconhecida")
-        if not self.tocador and nome != SISTEMA:
-            raise ValueError("falta um programa para tocar o som: sudo apt-get install -y alsa-utils")
-        if nome == SISTEMA or nome in instaladas(self.pasta):
+        if nome in instaladas(self.pasta):
             self.escolher(nome)
             return
         with self.trava:
@@ -306,9 +354,9 @@ class Voz(threading.Thread):
         threading.Thread(target=trabalhar, daemon=True).start()
 
     def fechar(self):
-        piper = self.piper
-        if piper:
-            piper[1].fechar()
+        with self.trava_piper:
+            self._largar()
+            self.ligada, self.nome = False, SISTEMA      # não abre de novo
 
 
 if __name__ == "__main__":

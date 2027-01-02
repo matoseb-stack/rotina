@@ -175,7 +175,8 @@ busca da IA na internet, quando as páginas trazem.
 
 É a [Piper](https://github.com/rhasspy/piper), uma voz neural que roda no seu computador, sem internet e de graça. Em
 **Ajustes** dá para ouvir e trocar. A feminina, Dii, só pode ser usada para fins não comerciais. Só há programa para
-computadores de 64 bits. Se ela falhar, entra a voz do sistema, se houver (`espeak-ng`).
+computadores de 64 bits. A voz robótica do sistema (`espeak-ng`) só é usada se nenhuma natural estiver instalada.
+No celular, **Falar neste celular** toca a mesma voz, gerada no computador.
 
 - **Corrida por tempo:** o jogo não informa a duração. Escreva os minutos em Ajustes. Em corrida por voltas, deixe 0.
 - **Limites de temperatura:** são estimativas, no topo de `engenheiro.py`. Ajuste e rode o `./instalar.sh` de novo.

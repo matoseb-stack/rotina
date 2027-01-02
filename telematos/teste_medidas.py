@@ -213,9 +213,9 @@ class Falar(unittest.TestCase):
         with open(voz.programa(self.pasta), "w") as f:
             f.write(PIPER_FALSO)
         os.chmod(f.name, stat.S_IRWXU)
-        self.tocar = ["sh", "-c", f'cat "$1" >> {self.saida}; echo >> {self.saida}; exec sleep 0.3', "x"]
+        self.tocar = ["sh", "-c", f'cat "$1" >> {self.saida}; echo >> {self.saida}; trap "exit 1" TERM; sleep 0.3 & wait $!', "x"]   # como o aplay: cortado, sai com erro
         with mock.patch("voz.achar_sistema", return_value=["sh", "-c", f'echo "sistema: $1" >> {self.saida}', "x"]):
-            self.v = voz.Voz(pasta=self.pasta, tocador=self.tocar)
+            self.v = voz.Voz(pasta=self.pasta, tocadores=[self.tocar])
         self.v.start()
         fim = time.time() + 5
         while not self.v.freia and time.time() < fim:
@@ -233,7 +233,7 @@ class Falar(unittest.TestCase):
             time.sleep(0.02)
         self.fail("a voz não falou")
 
-    def test_natural_freia_na_hora_e_reserva(self):
+    def test_freia_na_hora_e_falha_nao_troca_a_voz(self):
         self.assertEqual(self.v.nome, "faber")
         self.v.dizer("frase comum e longa")
         self.ditas(1)
@@ -249,9 +249,22 @@ class Falar(unittest.TestCase):
         self.assertNotIn("Freia!", [m["texto"] for m in self.v.mensagens()])
         with mock.patch("sys.stderr", io.StringIO()):
             self.v.dizer("quebra")
-            self.assertEqual(self.ditas(7)[6], "sistema: quebra")    # não perde a mensagem
-        self.assertEqual(self.v.nome, voz.SISTEMA)
-        self.assertIn("falhou", self.v.falha)
+            self.v.dizer("de volta")
+            self.assertEqual(self.ditas(7)[6:], ["de volta"])        # o Piper caiu, e a voz continua a natural
+            self.v.tocadores.insert(0, ["false"])
+            self.v.dizer("outro tocador")
+            self.assertEqual(self.ditas(8)[7:], ["outro tocador"])
+        self.assertEqual(self.v.nome, "faber")
+        self.assertIsNone(self.v.falha)
+        self.assertNotIn(voz.SISTEMA, [o["id"] for o in self.v.opcoes()])
+
+    def test_som_para_o_celular(self):
+        self.v.ligada = False                          # calado no computador, o celular ainda fala
+        self.v.dizer("Volta 2: melhor volta.")
+        self.assertEqual(self.v.som(1), b"Volta 2: melhor volta.")
+        self.assertEqual(self.v.som(0).decode(), voz.Voz.RADIO)
+        with self.assertRaises(LookupError):
+            self.v.som(99)
 
     def test_baixar_recusa_arquivo_trocado(self):
         with mock.patch("urllib.request.urlopen", side_effect=lambda *_, **__: io.BytesIO(b"outra coisa")), \
