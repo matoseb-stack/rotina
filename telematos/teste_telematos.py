@@ -12,7 +12,7 @@ from http.server import ThreadingHTTPServer
 
 import analise
 import telemetria
-import voltas
+import telematos
 from banco import Banco
 from simulador import Piloto, cifrar
 
@@ -183,17 +183,18 @@ class DePontaAPonta(unittest.TestCase):
         self.addCleanup(self.ps5.close)
         self.banco = Banco(":memory:")
         self.banco.definir_ajuste("ip", "127.0.0.1")
-        self.app = voltas.App(self.banco, porta_ps5=self.ps5.getsockname()[1], porta_local=0, mudo=True)
-        voltas.Pedido.app = self.app
-        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), voltas.Pedido)
+        self.app = telematos.App(self.banco, porta_ps5=self.ps5.getsockname()[1], porta_local=0, porta_f1=0, mudo=True)
+        telematos.Pedido.app = self.app
+        self.srv = ThreadingHTTPServer(("127.0.0.1", 0), telematos.Pedido)
         self.base = f"http://127.0.0.1:{self.srv.server_port}"
         threading.Thread(target=self.srv.serve_forever, daemon=True).start()
 
     def tearDown(self):
         self.srv.shutdown()
         self.srv.server_close()
-        self.app.fonte.parar.set()
-        self.app.fonte.join()
+        for f in (self.app.gt7, self.app.f1):
+            f.parar.set()
+            f.join()
         self.banco.fechar()
 
     def pedir(self, rota, corpo=None, **cab):

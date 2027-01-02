@@ -17,7 +17,8 @@ CHAVE = b"Simulator Interface Packet GT7 ver 0.0"[:32]
 QUADROS = 60  # pacotes por segundo
 
 Pacote = namedtuple("Pacote", "id x y z rpm combustivel vel volta ultima na_pista pausado carregando "
-                              "marcha acel freio carro total agua oleo pneus")
+                              "marcha acel freio carro total agua oleo pneus invalida nome_pista nome_carro",
+                    defaults=(False, None, None))
 
 
 # ---------- Salsa20 ----------
@@ -99,6 +100,7 @@ class Separador:
         self.anterior = None
         self.amostras = None     # None: esperando uma volta começar
         self.tempo = 0.0
+        self.valida = True
         self.pendente = None
 
     def descartar(self):
@@ -135,11 +137,13 @@ class Separador:
             if self.amostras:
                 self._guardar(p, self.tempo + dt)
                 self.pendente = {"numero": ant.volta, "carro": p.carro, "amostras": self.amostras,
-                                 "tempo": self.tempo + dt, "ultima_antes": ant.ultima, "limite": p.id + self.ESPERA}
-            self.amostras, self.tempo = [], 0.0
+                                 "tempo": self.tempo + dt, "ultima_antes": ant.ultima, "limite": p.id + self.ESPERA,
+                                 "valida": self.valida, "nome_pista": p.nome_pista, "nome_carro": p.nome_carro}
+            self.amostras, self.tempo, self.valida = [], 0.0, not p.invalida
             self._guardar(p, 0.0)
         elif self.amostras is not None:
             self.tempo += dt
+            self.valida = self.valida and not p.invalida
             self._guardar(p, self.tempo)
         else:
             self._comecar_no_grid(p)
@@ -147,7 +151,7 @@ class Separador:
     def _comecar_no_grid(self, p):
         # Parado na volta 1: pode ser a largada. Se não for, o tempo oficial não bate e a volta é descartada.
         if p.volta == 1 and p.vel < 0.5 and not p.pausado:
-            self.amostras, self.tempo = [], 0.0
+            self.amostras, self.tempo, self.valida = [], 0.0, True
             self._guardar(p, 0.0)
 
     def _guardar(self, p, t):
@@ -179,6 +183,7 @@ class Separador:
             return
         ajuste = oficial / amostras[-1][0]
         self.ao_completar({"numero": v["numero"], "carro": v["carro"], "tempo_ms": p.ultima, "largada": largada,
+                           "valida": v["valida"], "nome_pista": v["nome_pista"], "nome_carro": v["nome_carro"],
                            "amostras": [(a[0] * ajuste,) + a[1:] for a in amostras]})
 
 

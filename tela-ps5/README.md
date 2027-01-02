@@ -52,7 +52,7 @@ Teclas: `F`, `F11` ou clique duplo para tela cheia; `Esc` ou `Q` para sair.
 
 Cabo de rede no PS5 e no computador reduz atraso e travadas.
 
-Para gravar e comparar suas voltas no Gran Turismo 7, veja o [Voltas GT7](../voltas-gt7).
+Para gravar e comparar suas voltas no Gran Turismo 7, veja o [TeleMatos](../telematos).
 
 ## Limites
 

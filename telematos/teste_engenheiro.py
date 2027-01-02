@@ -248,7 +248,8 @@ class NaPista(unittest.TestCase):
 class Tela(unittest.TestCase):
     def test_leitura_absurda_vira_none(self):
         self.assertEqual(olho.conferir({"posicao": 17, "carros": 16, "lider_s": -4.2, "frente_s": 9999, "atras_s": "1"}),
-                         {"posicao": None, "carros": 16, "lider_s": 4.2, "frente_s": None, "atras_s": None})
+                         {"posicao": None, "carros": 16, "lider_s": 4.2, "frente_s": None, "atras_s": None,
+                          "volta": None, "ultima_volta_s": None})
 
     def test_pedido_da_foto(self):
         r = {"stop_reason": "end_turn", "content": [{"type": "text", "text": json.dumps(

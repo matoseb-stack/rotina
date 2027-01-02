@@ -1,6 +1,6 @@
-# Voltas GT7
+# TeleMatos
 
-Grava cada volta que você dá no Gran Turismo 7 e deixa comparar uma com a outra, no estilo do Garage61.
+Grava as voltas que você dá no PS5, deixa comparar uma com a outra, no estilo do Garage61, e fala com você na corrida.
 Roda no Linux, abre no navegador e guarda tudo no seu computador. Nada vai para a internet, a não ser que você ligue o `--ia`.
 Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 
@@ -10,18 +10,33 @@ Usa só a biblioteca padrão do Python (3.9 ou mais novo).
 - Exporta qualquer volta em CSV.
 - Tem um engenheiro de corrida que fala com você durante a prova.
 
+## O que funciona em cada jogo
+
+| | Gran Turismo 7 | F1 23, 24, 25 e temporada 2026 | ACC e Assetto Corsa |
+|---|---|---|---|
+| De onde vêm os dados | telemetria | telemetria | imagem da tela |
+| Gráficos, traçado e curva a curva | sim | sim | não |
+| Tempos de volta salvos | sim | sim | sim, com `--ia --ver-tela` |
+| Posição e líder | com `--ia --ver-tela` | sim, com o nome dos pilotos | com `--ia --ver-tela` |
+
+Não encontramos telemetria do ACC e do Assetto Corsa no PS5: as que existem são só para PC.
+
 ## Instalar
 
 ```bash
-git clone https://github.com/matoseb-stack/rotina.git && cd rotina/voltas-gt7 && ./instalar.sh
+git clone https://github.com/matoseb-stack/rotina.git && cd rotina/telematos && ./instalar.sh
 ```
 
-Para atualizar, rode `git pull` na pasta e o `./instalar.sh` de novo. As voltas salvas ficam.
+Para atualizar, rode `git pull` na pasta e o `./instalar.sh` de novo. As voltas salvas ficam, inclusive as de quando o programa se chamava Voltas GT7.
 
 ## Usar
 
-1. Abra **Voltas GT7** no menu de programas.
-2. Escreva o IP do PS5 no alto da página (no console: Configurações → Rede → Status da conexão).
+1. Abra **TeleMatos** no menu de programas.
+2. Prepare o jogo:
+   - **Gran Turismo 7:** escreva o IP do PS5 no alto da página (no console: Configurações → Rede → Status da conexão).
+   - **F1:** nas configurações de telemetria do jogo, ligue a telemetria UDP e use o IP do computador, que aparece na
+     página, a porta 20777 e a taxa de 60 Hz. O formato deve ser de 2023 a 2026.
+   - **ACC e Assetto Corsa:** escolha o jogo no alto da página e veja "Ultrapassagens e líder", abaixo.
 3. Dirija. A volta aparece na lista quando você cruza a linha de chegada.
 
 Fechar o navegador não para a gravação: use o botão **Encerrar**.
@@ -29,7 +44,7 @@ Fechar o navegador não para a gravação: use o botão **Encerrar**.
 Para conhecer sem o PS5, com voltas de mentira que não se misturam às suas:
 
 ```bash
-~/.local/bin/voltas-gt7 --simular
+~/.local/bin/telematos --simular
 ```
 
 Se o [tela-ps5](../tela-ps5) estiver instalado, aparece o botão **Ver tela do PS5**.
@@ -54,16 +69,18 @@ Com `--ia`, a Claude escreve o comentário de cada volta e as dicas das curvas. 
 padrão. É pago por uso, e os números da volta são enviados à Anthropic. A chave não é gravada em arquivo: cole quando o terminal pedir.
 
 ```bash
-read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/voltas-gt7 --ia
+read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos --ia
 ```
 
 ### Ultrapassagens e líder
 
-A telemetria do jogo não traz os adversários, mas a imagem mostra a sua posição e as distâncias. Com `--ver-tela`, o
+No F1, tudo isso vem da telemetria: não precisa de IA nem de fotos.
+
+No GT7, a telemetria não traz os adversários, e no ACC e no Assetto Corsa não há telemetria. Mas a imagem mostra a sua posição e as distâncias. Com `--ver-tela`, o
 [tela-ps5](../tela-ps5) tira fotos da tela e a Claude lê esses números:
 
 ```bash
-read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/voltas-gt7 --ia --ver-tela
+read -rsp "Chave da API: " ANTHROPIC_API_KEY && export ANTHROPIC_API_KEY && ~/.local/bin/telematos --ia --ver-tela
 ```
 
 Depois clique em **Ver tela do PS5** na página e deixe a janela aberta durante a corrida.
@@ -71,28 +88,30 @@ Depois clique em **Ver tela do PS5** na página e deixe a janela aberta durante 
 - A leitura é feita a cada 8 segundos, então o aviso de posição chega com alguns segundos de atraso.
 - A distância do líder só é dita quando o jogo a mostra. O que não estiver na tela ele não fala.
 - Uma posição ganha pode ser ultrapassagem ou parada do adversário no box: ele diz só que você ganhou a posição.
-- As fotos da tela são enviadas à Anthropic, com o que estiver aparecendo nela. Só com o carro na pista.
+- As fotos da tela são enviadas à Anthropic, com o que estiver aparecendo nela. No GT7, só com o carro na pista.
+- No ACC e no Assetto Corsa, o tempo da volta é salvo depois de aparecer igual em duas leituras. Nos menus, a leitura
+  passa a ser a cada 30 segundos. Feche a tela do PS5 quando parar de jogar.
 - São até 450 leituras pagas por hora. Com `--economica`, a leitura usa um modelo mais barato.
 
 ## Onde ficam os resultados
 
-Em `~/.local/share/voltas-gt7/voltas.db`. Com o programa encerrado, esta é uma cópia de segurança:
+Em `~/.local/share/telematos/voltas.db`. Com o programa encerrado, esta é uma cópia de segurança:
 
 ```bash
-cp ~/.local/share/voltas-gt7/voltas.db ~/voltas-gt7-copia.db
+cp ~/.local/share/telematos/voltas.db ~/telematos-copia.db
 ```
 
 ## Limites
 
-- Ainda não foi testado com um PS5 real. O protocolo não é oficial e pode mudar com atualizações do jogo.
+- Ainda não foi testado com um PS5 real. O protocolo do GT7 não é oficial e pode mudar com atualizações.
 - Só voltas inteiras são salvas. Entrar no meio, reiniciar ou perder a rede por mais de meio segundo descarta a volta.
-- O jogo não informa o nome da pista nem do carro, só o número do carro. Por isso você dá os nomes.
-- O jogo também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
+- O GT7 não informa o nome da pista nem do carro, só o número do carro. Por isso você dá os nomes.
+- O GT7 também envia telemetria em replays, e o programa não sabe a diferença: encerre-o antes de assistir a um.
 - Só um programa por vez pode receber a telemetria. Não use junto com o antigo `engenheiro.py`.
 - Não há voltas de outros pilotos, como no Garage61.
 
 ## Testes
 
 ```bash
-python3 -m unittest -v teste_voltas teste_engenheiro
+python3 -m unittest -v teste_telematos teste_engenheiro teste_f1
 ```

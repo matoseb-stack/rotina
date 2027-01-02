@@ -142,6 +142,7 @@ class Engenheiro:
         self.ia_falhou = False
         self.quentes = {}
         self.guia = None
+        self.reabastece = True          # no F1 não há reabastecimento
         self.ao_vivo = True             # comentar curva a curva
         self.ant = None
         self._nova_corrida()
@@ -158,6 +159,8 @@ class Engenheiro:
         self.tela = {}             # última leitura da imagem do jogo
         self.posicao = self.duvida = None
         self.lider_na_linha = None
+        self.perto = {}            # carros que já foram avisados por estarem perto
+        self.id_guia = None
 
     # ---------- a cada pacote ----------
 
@@ -183,8 +186,10 @@ class Engenheiro:
 
     def _curvas(self, p):
         g = self.guia
-        if not g or not self.ao_vivo or self.t_volta is None or p.carro != g.carro or p.id % 3:
+        if not g or not self.ao_vivo or self.t_volta is None or p.carro != g.carro or (
+                self.id_guia is not None and 0 <= p.id - self.id_guia < 3):
             return
+        self.id_guia = p.id
         fala = g.passo(self.tempo - self.t_volta, p)
         if fala:
             self.dizer(fala, False, 3)  # atrasada, já seria sobre outra curva
@@ -232,11 +237,11 @@ class Engenheiro:
         if da < 1.3:
             if not self.avisou_box:
                 self.avisou_box = True
-                self.dizer("Combustível acabando. Entre no box nesta volta.", True)
+                self.dizer("Combustível acabando. " + ("Entre no box nesta volta." if self.reabastece else "Economize."), True)
         elif faltam is not None and da < faltam and not self.avisou_falta:
             self.avisou_falta = True
             self.dizer(f"Faltam {voltas_txt(faltam)} e o combustível dá para {num(da)}. "
-                       + ("Economize." if faltam - da < 0.5 else "Vai precisar parar."), True)
+                       + ("Economize." if faltam - da < 0.5 or not self.reabastece else "Vai precisar parar."), True)
 
     def _reabastecido(self, p):
         self.reabasteceu = False
@@ -265,38 +270,67 @@ class Engenheiro:
     # ---------- a cada leitura da tela ----------
 
     def leitura(self, d):
-        """Posição e distâncias lidas na imagem do jogo. O que não estava visível vem como None."""
+        """Posição e distâncias, da imagem do jogo ou do F1. O que não é conhecido vem como None.
+
+        Devolve False se a posição nova ainda precisa ser confirmada."""
         self.tela = d
+        self._vizinhos(d)
         nova = d.get("posicao")
         if nova is None or nova == self.posicao:
             self.duvida = None
-            return
+            return True
         antes = self.posicao
         # Um salto grande pode ser leitura errada: espera a próxima foto confirmar.
         if antes is not None and abs(nova - antes) > 2 and self.duvida != nova:
             self.duvida = nova
-            return
+            return False
         self.posicao, self.duvida = nova, None
         if antes is None:
             self.dizer(f"Você está em {ordinal(nova)}.", False, 8)
-        elif nova == 1:
-            self.dizer("Você assumiu a liderança!", True)
         else:
+            agora = "Você assumiu a liderança!" if nova == 1 else f"Agora em {ordinal(nova)}."
+            nomes = d.get("passei" if nova < antes else "passaram") or []
+            if 0 < len(nomes) <= 2 and all(nomes):
+                quem = " e ".join(nomes)
+                self.dizer((f"Você passou {quem}. " if nova < antes else
+                            f"{quem} {'passou' if len(nomes) == 1 else 'passaram'} você. ") + agora, True)
+                return True
+            if nova == 1:
+                self.dizer(agora, True)
+                return True
             n = abs(nova - antes)
             quantas = "uma posição" if n == 1 else f"{n} posições"
-            self.dizer(f"Você {'ganhou' if nova < antes else 'perdeu'} {quantas}. Agora em {ordinal(nova)}.", True)
+            self.dizer(f"Você {'ganhou' if nova < antes else 'perdeu'} {quantas}. {agora}", True)
+        return True
 
-    def _lider(self):
+    def _vizinhos(self, d):
+        """Avisa quando um carro chega a menos de 1 segundo. Na primeira volta todos estão juntos: cala."""
+        for campo, nome, onde in (("atras_s", "nome_atras", "atrás"), ("frente_s", "nome_frente", "à frente")):
+            v = d.get(campo)
+            if v is None or not self.numero:
+                continue
+            if v < 1 and campo not in self.perto:
+                self.perto[campo] = True
+                self.dizer(f"{d.get(nome) or 'Carro'} {onde}, a {num(v)} segundo.", False, 5)
+            elif v > 1.5:
+                self.perto.pop(campo, None)
+
+    def _lider(self, tempo_ms):
         """Frase sobre o líder ao fim da volta, e quanto a distância mudou desde a volta passada."""
         agora = self.tela.get("lider_s") if self.posicao != 1 else None
         antes, self.lider_na_linha = self.lider_na_linha, agora
+        dele = self.tela.get("lider_volta_ms")
+        fez = ""
+        if dele and self.posicao != 1:
+            v = (tempo_ms - dele) / 1000
+            fez = f" A última volta do líder foi {num(abs(v), 3)} mais {'rápida' if v > 0 else 'lenta'} que a sua."
         if agora is None:
-            return "", None
+            return fez, None
         mudou = None if antes is None else round(agora - antes, 1)
         texto = f" Líder a {num(agora)} segundos"
         if mudou:
             texto += f", {num(abs(mudou))} {'mais longe' if mudou > 0 else 'mais perto'}"
-        return texto + ".", mudou
+        return texto + "." + fez, mudou
 
     # ---------- a cada volta salva ----------
 
@@ -323,7 +357,7 @@ class Engenheiro:
         if pior:
             n, c = pior
             texto += f" Você perdeu mais na curva {n}, {num(c['dif'], 2)}." + motivo(c["freada"], c["vmin_a"], c["vmin_b"])
-        lider, mudou = self._lider()
+        lider, mudou = self._lider(tempo_ms)
         texto += lider
         if not self.ia:
             self.dizer(texto)
@@ -332,6 +366,7 @@ class Engenheiro:
         da, faltam = (self.autonomia(p), self.restantes(p)) if p else (None, None)
         dados = {"volta": numero, "tempo": tempo_falado(tempo_ms), "diferenca_para_a_melhor_s": dif,
                  "diferenca_para_a_anterior_s": dif_ant, "posicao": self.posicao, "carros": self.tela.get("carros"),
+                 "ultima_volta_do_lider_s": (self.tela.get("lider_volta_ms") or 0) / 1000 or None,
                  "distancia_do_lider_s": self.lider_na_linha, "mudanca_da_distancia_do_lider_s": mudou,
                  "combustivel_da_para_voltas": None if da is None else round(da, 1), "voltas_restantes": faltam,
                  "curvas": [{"curva": n, "diferenca_s": c["dif"], "minima_kmh": c["vmin_a"],

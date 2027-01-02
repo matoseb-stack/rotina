@@ -286,7 +286,7 @@ static void desenhar(Tela *t)
 	SDL_RenderPresent(t->pincel);
 }
 
-/* ---------- foto da tela, para o Voltas GT7 ler a posição ---------- */
+/* ---------- foto da tela, para o TeleMatos ler a posição ---------- */
 
 static bool gravar(const char *caminho, const AVPacket *jpeg)
 {
@@ -594,7 +594,7 @@ static int ajuda(int codigo)
 		"  --720        720p em vez de 1080p (mais leve)\n"
 		"  --30         30 quadros por segundo em vez de 60 (mais leve)\n"
 		"  --mudo       sem som\n"
-		"  --foto ARQ   salva em ARQ uma foto da tela a cada 2 segundos (para o Voltas GT7)\n"
+		"  --foto ARQ   salva em ARQ uma foto da tela a cada 2 segundos (para o TeleMatos)\n"
 		"  --detalhes   mostra o registro da conexão\n"
 		"\n"
 		"Teclas: F ou F11 = tela cheia, Esc ou Q = sair\n");

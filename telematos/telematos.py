@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
-"""Voltas GT7: grava cada volta do Gran Turismo 7 e compara uma com a outra, no navegador."""
+"""TeleMatos: grava suas voltas no Gran Turismo 7 e no F1, compara uma com a outra e fala com você na corrida."""
 import argparse
 import json
 import os
 import shutil
 import signal
+import socket
+import sqlite3
 import subprocess
 import sys
 import tempfile
@@ -18,12 +20,15 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from banco import Banco
 from engenheiro import Engenheiro, Voz, ia_do_ambiente
-from olho import Olho, leitor, pasta_da_foto
+from f1 import PORTA as PORTA_F1, ReceptorF1
+from olho import Olho, VoltasLidas, leitor, pasta_da_foto
 from simulador import Piloto
 from telemetria import Receptor, Separador, ler
 
 PORTA = 8061
 AQUI = os.path.dirname(os.path.realpath(__file__))
+# No PS5 estes jogos não enviam telemetria: só dá para ler a imagem.
+PELA_TELA = {"acc": "Assetto Corsa Competizione", "ac": "Assetto Corsa"}
 DADOS = os.environ.get("XDG_DATA_HOME") or os.path.expanduser("~/.local/share")
 
 
@@ -40,6 +45,32 @@ def ip_da_tela():
         return ip if ip_valido(ip) else None
     except (OSError, UnicodeDecodeError):
         return None
+
+
+def meu_ip():
+    """Endereço deste computador na rede, para escrever no F1."""
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_DGRAM) as s:
+            s.connect(("192.0.2.1", 9))  # não envia nada: só descobre por qual placa sairia
+            return s.getsockname()[0]
+    except OSError:
+        return None
+
+
+def trazer_voltas_antigas(destino):
+    """Na primeira vez, copia as voltas de quando o programa se chamava Voltas GT7. O arquivo antigo fica."""
+    antigo = os.path.join(DADOS, "voltas-gt7", "voltas.db")
+    if os.path.exists(destino) or not os.path.exists(antigo):
+        return
+    os.makedirs(os.path.dirname(destino), exist_ok=True)
+    parcial = destino + ".parcial"
+    de, para = sqlite3.connect(antigo), sqlite3.connect(parcial)
+    try:
+        de.backup(para)
+    finally:
+        para.close()
+        de.close()
+    os.replace(parcial, destino)
 
 
 def achar_tela():
@@ -88,15 +119,19 @@ class Ponte:
 
     def __init__(self, separador, engenheiro):
         self.separador, self.engenheiro = separador, engenheiro
-        self.descartar = separador.descartar
+
+    def descartar(self):
+        self.separador.descartar()
+        self.engenheiro.ant = None  # outra sessão: combustível e posição começam do zero
 
     def receber(self, p):
+        self.engenheiro.reabastece = p.nome_carro is None  # só o F1 informa o nome, e nele não há reabastecimento
         self.engenheiro.receber(p)
         self.separador.receber(p)
 
 
 class App:
-    def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, **portas):
+    def __init__(self, banco, simular=False, ia=None, mudo=False, ler_tela=None, porta_f1=PORTA_F1, **portas):
         self.banco = banco
         self.simular = simular
         self.novas = 0       # sobe a cada volta salva: a página sabe quando recarregar
@@ -107,20 +142,58 @@ class App:
         self.engenheiro = Engenheiro(self.voz.dizer, ia, int(banco.ajuste("duracao") or 0))
         self.engenheiro.ao_vivo = banco.ajuste("ao_vivo") != "0"
         self.olho = None
+        self.jogo = banco.ajuste("jogo") or "auto"
+        self.lidas = VoltasLidas(self.ao_ler_volta)
+        self.f1 = None
         if simular:
-            self.fonte = Simulado(separador, self.engenheiro)
+            self.gt7 = Simulado(separador, self.engenheiro)
         else:
-            self.fonte = Receptor(Ponte(separador, self.engenheiro), **portas)
-            self.fonte.ip = banco.ajuste("ip") or ip_da_tela()
+            self.gt7 = Receptor(Ponte(separador, self.engenheiro), **portas)
+            self.gt7.ip = banco.ajuste("ip") or ip_da_tela()
+            self.f1 = ReceptorF1(Ponte(Separador(self.ao_completar), self.engenheiro), self.ao_placar_f1, porta_f1)
+            self.f1.start()
         if ler_tela and not simular:
             self.foto = os.path.join(pasta_da_foto(), "tela.jpg")
             os.makedirs(os.path.dirname(self.foto), mode=0o700, exist_ok=True)
-            self.olho = Olho(self.foto, ler_tela, self.correndo, self.engenheiro.leitura)
+            self.olho = Olho(self.foto, lambda jpeg: ler_tela(jpeg, PELA_TELA.get(self.jogo, "Gran Turismo 7")),
+                             self.correndo, self.ao_ler_tela)
             self.olho.start()
-        self.fonte.start()
+        self.gt7.start()
+
+    @property
+    def fonte(self):
+        """De onde está vindo a telemetria agora."""
+        return self.f1 if self.f1 and self.f1.recebendo() else self.gt7
+
+    def ao_placar_f1(self, placar):
+        return self.engenheiro.leitura(placar)
+
+    def ao_ler_tela(self, d):
+        self.engenheiro.leitura(d)
+        if self.jogo in PELA_TELA:
+            self.lidas.receber(d)
+
+    def ao_ler_volta(self, numero, tempo_ms, melhor_ms, anterior_ms):
+        self.banco.salvar_lida(self.jogo, numero, tempo_ms)
+        self.novas += 1
+        self.engenheiro.volta(numero, tempo_ms, melhor_ms, anterior_ms=anterior_ms)
+
+    def definir_jogo(self, jogo):
+        if jogo != "auto" and jogo not in PELA_TELA:
+            raise ValueError("jogo desconhecido")
+        self.jogo = jogo
+        self.banco.definir_ajuste("jogo", jogo)
+        self.lidas = VoltasLidas(self.ao_ler_volta)
+        self.engenheiro.ant = None
+        self.engenheiro._nova_corrida()
 
     def correndo(self):
-        p = self.fonte.atual if self.fonte.recebendo() else None
+        """Se vale a pena ler a tela agora."""
+        if self.fonte is self.f1:    # o F1 já informa tudo
+            return False
+        if self.jogo in PELA_TELA:
+            return True
+        p = self.gt7.atual if self.gt7.recebendo() else None
         return bool(p and p.na_pista and not p.pausado and not p.carregando and p.volta >= 1)
 
     def fechar(self):
@@ -139,7 +212,7 @@ class App:
             self.erro = f"Não consegui salvar a última volta: {e}"
             print(self.erro, file=sys.stderr)
             return
-        if self.simular and not self.fonte.pronto:
+        if self.simular and not self.gt7.pronto:
             return
         try:
             melhor = self.banco.melhor_antes(ident)
@@ -150,15 +223,20 @@ class App:
             print(f"O engenheiro não conseguiu comentar a volta: {e}", file=sys.stderr)
 
     def estado(self):
-        p = self.fonte.atual if self.fonte.recebendo() else None
-        return {"ip": self.fonte.ip, "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
-                "erro": self.erro or self.fonte.erro, "tela": achar_tela() is not None,
+        fonte = self.fonte
+        p = fonte.atual if fonte.recebendo() else None
+        aviso = self.olho and self.olho.aviso
+        if self.jogo in PELA_TELA and not self.olho:
+            aviso = (f"O {PELA_TELA[self.jogo]} não envia telemetria no PS5. Para ler a imagem do jogo, feche e abra "
+                     "pelo terminal com: telematos --ia --ver-tela")
+        return {"ip": self.gt7.ip, "le_tela": self.olho is not None, "jogo": self.jogo, "fonte": "F1" if fonte is self.f1 else "GT7", "meu_ip": meu_ip(), "recebendo": p is not None, "novas": self.novas, "simular": self.simular,
+                "erro": self.erro or self.gt7.erro or (self.f1 and self.f1.erro), "tela": achar_tela() is not None,
                 "radio": {"mensagens": self.voz.mensagens(), "voz": self.voz.ligada,
                           "tem_voz": self.voz.comando is not None, "duracao": self.engenheiro.duracao_min,
                           "ia": self.engenheiro.ia is not None, "ia_falhou": self.engenheiro.ia_falhou,
                           "ao_vivo": self.engenheiro.ao_vivo, "posicao": self.engenheiro.posicao,
                           "carros": self.engenheiro.tela.get("carros"), "lider": self.engenheiro.tela.get("lider_s"),
-                          "aviso": self.olho and self.olho.aviso},
+                          "aviso": aviso},
                 "vivo": {"volta": p.volta, "vel": round(p.vel * 3.6), "marcha": p.marcha,
                          "na_pista": p.na_pista} if p else None}
 
@@ -168,7 +246,7 @@ class App:
         if not ip_valido(ip):
             raise ValueError("endereço inválido: use algo como 192.168.0.50")
         self.banco.definir_ajuste("ip", ip)
-        self.fonte.ip = ip
+        self.gt7.ip = ip
 
     def definir_radio(self, d):
         duracao = int(d.get("duracao", self.engenheiro.duracao_min) or 0)
@@ -245,7 +323,7 @@ class Pedido(BaseHTTPRequestHandler):
         elif url.path == "/api/estado":
             self._responder(200, self.app.estado())
         elif url.path == "/api/voltas":
-            self._responder(200, banco.listar())
+            self._responder(200, {**banco.listar(), "lidas": banco.listar_lidas(self.app.jogo)})
         elif url.path == "/api/comparar":
             self._responder(200, banco.comparar(int(q.get("a", 0)), int(q.get("b", 0))))
         elif url.path == "/api/csv":
@@ -273,6 +351,8 @@ class Pedido(BaseHTTPRequestHandler):
         elif caminho == "/api/apagar":
             if not app.banco.apagar(int(d.get("id", 0))):
                 raise LookupError("volta não encontrada")
+        elif caminho == "/api/jogo":
+            app.definir_jogo(str(d.get("jogo")))
         elif caminho == "/api/radio":
             app.definir_radio(d)
         elif caminho == "/api/tela":
@@ -293,7 +373,7 @@ def ja_aberto(porta):
 
 
 def main():
-    arg = argparse.ArgumentParser(prog="voltas-gt7", description=__doc__)
+    arg = argparse.ArgumentParser(prog="telematos", description=__doc__)
     arg.add_argument("ip", nargs="?", help="endereço do PS5 (fica salvo)")
     arg.add_argument("--simular", action="store_true", help="demonstração sem PS5, sem mexer nas suas voltas")
     arg.add_argument("--ia", action="store_true", help="comentário da Claude a cada volta (usa ANTHROPIC_API_KEY)")
@@ -320,15 +400,18 @@ def main():
         servidor = ThreadingHTTPServer(("127.0.0.1", op.porta), Pedido)
     except OSError:
         if not ja_aberto(op.porta):
-            sys.exit(f"A porta {op.porta} está ocupada. Tente: voltas-gt7 --porta {op.porta + 1}")
-        print("O Voltas GT7 já está aberto em", endereco)
+            sys.exit(f"A porta {op.porta} está ocupada. Tente: telematos --porta {op.porta + 1}")
+        print("O TeleMatos já está aberto em", endereco)
         if not op.sem_navegador:
             webbrowser.open(endereco)
         return
     servidor.daemon_threads = True
 
     temp = tempfile.TemporaryDirectory() if op.simular else None
-    banco = Banco(os.path.join(temp.name if temp else os.path.join(DADOS, "voltas-gt7"), "voltas.db"))
+    arquivo = os.path.join(temp.name if temp else os.path.join(DADOS, "telematos"), "voltas.db")
+    if not temp:
+        trazer_voltas_antigas(arquivo)
+    banco = Banco(arquivo)
     try:
         app = App(banco, op.simular, ia, op.mudo, ler_tela)
     except OSError:
@@ -340,7 +423,7 @@ def main():
     def sair(*_):
         raise KeyboardInterrupt
     signal.signal(signal.SIGTERM, sair)
-    print("Voltas GT7 em", endereco, "(Ctrl+C encerra)", flush=True)
+    print("TeleMatos em", endereco, "(Ctrl+C encerra)", flush=True)
     if not op.sem_navegador:
         webbrowser.open(endereco)
     try:

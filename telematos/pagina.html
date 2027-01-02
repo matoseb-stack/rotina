@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Voltas GT7</title>
+<title>TeleMatos</title>
 <link rel="icon" href="data:,">
 <style>
 :root{color-scheme:light dark;
@@ -89,9 +89,10 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
 </head>
 <body>
 <header>
-  <h1>Voltas GT7</h1>
+  <h1>TeleMatos</h1>
   <div id="vivo" role="status"><i></i><span>Abrindo…</span></div>
-  <form id="fip"><label for="ip">IP do PS5</label> <input id="ip" inputmode="decimal" placeholder="192.168.0.50"> <button>Salvar</button></form>
+  <select id="jogo" aria-label="Jogo"><option value="auto">GT7 e F1</option><option value="acc">Assetto Corsa Competizione</option><option value="ac">Assetto Corsa</option></select>
+  <form id="fip"><label for="ip" title="Necessário para o GT7">IP do PS5</label> <input id="ip" inputmode="decimal" placeholder="192.168.0.50"> <button>Salvar</button></form>
   <button id="tela" hidden>Ver tela do PS5</button>
   <button id="encerrar">Encerrar</button>
   <p id="erro" role="alert"></p>
@@ -114,9 +115,14 @@ padding:8px 10px;font-size:13px;box-shadow:0 4px 14px #0003;z-index:2}
     <h2>Dirija, e cada volta aparece aqui</h2>
     <ol>
       <li>Deixe o PS5 e este computador na mesma rede.</li>
-      <li>Escreva o IP do PS5 no alto da página. No console: Configurações, Rede, Status da conexão.</li>
-      <li>Entre na pista no Gran Turismo 7. Uma volta é salva quando você cruza a linha de chegada.</li>
+      <li><b>Gran Turismo 7:</b> escreva o IP do PS5 no alto da página. No console: Configurações, Rede, Exibir status da conexão à internet, Endereço IPv4.</li>
+      <li><b>F1:</b> nas configurações de telemetria do jogo, ligue a telemetria UDP e use o IP <b id="meuip"></b> e a porta 20777.</li>
+      <li>Entre na pista. Uma volta é salva quando você cruza a linha de chegada.</li>
     </ol>
+  </section>
+  <section id="lidas" hidden>
+    <div class="painel"><table><thead><tr><th>Volta</th><th>Quando</th><th class="n">Tempo</th><th class="n">Para a anterior</th></tr></thead><tbody></tbody></table>
+      <p class="ajuda">Tempos lidos na imagem do jogo. Sem telemetria, não há gráficos nem comparação por curva.</p></div>
   </section>
   <section id="analise" hidden>
     <div class="topo">
@@ -147,7 +153,7 @@ const tempo=ms=>`${Math.floor(ms/60000)}:${String(Math.floor(ms/1000)%60).padSta
 const sinal=(v,c=0)=>{const r=+v.toFixed(c);return(r>0?'+':r<0?'−':'')+num(Math.abs(r),c)};
 const quando=s=>new Date(s*1000).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'});
 const erro=m=>{$('erro').textContent=m||''};
-let dados={voltas:[],pistas:{},carros:{}},a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
+let dados={voltas:[],pistas:{},carros:{},lidas:[]},pelaTela=false,a=null,b=null,fixa=false,c=null,zoom=null,novas=null,pedido=0;
 
 async function api(rota,corpo){
   const r=await fetch('/api/'+rota,corpo?{method:'POST',headers:{'X-Voltas':'1'},body:JSON.stringify(corpo)}:{});
@@ -158,7 +164,7 @@ async function api(rota,corpo){
 const tentar=f=>async e=>{e?.preventDefault?.();try{erro();await f(e)}catch(x){erro(x.message)}};
 const volta=i=>dados.voltas.find(v=>v.id===i);
 const grupo=()=>dados.voltas.filter(v=>v.pista==$('pista').value&&($('carro').value==='todos'||v.carro==$('carro').value));
-const melhorDe=l=>l.reduce((m,v)=>!m||v.tempo_ms<m.tempo_ms?v:m,null);
+const melhorDe=l=>(l.some(v=>v.valida)?l.filter(v=>v.valida):l).reduce((m,v)=>!m||v.tempo_ms<m.tempo_ms?v:m,null);
 
 function opcoes(s,lista,valor){s.replaceChildren(...lista.map(([v,t])=>el('option',{value:v,textContent:t})));if(lista.some(([v])=>v==valor))s.value=valor}
 function filtros(pista){
@@ -170,7 +176,10 @@ function filtros(pista){
 async function recarregar(seguir){
   dados=await api('voltas');
   const ha=dados.voltas.length>0;
-  $('vazio').hidden=ha;$('analise').hidden=!ha;
+  $('vazio').hidden=ha||pelaTela;$('analise').hidden=!ha||pelaTela;$('lidas').hidden=!pelaTela;
+  document.querySelector('.filtros').hidden=pelaTela;$('lista').hidden=pelaTela;
+  if(pelaTela){$('lidas').querySelector('tbody').replaceChildren(...dados.lidas.length?dados.lidas.map((v,i)=>{const o=dados.lidas[i+1],seg=o&&o.numero===v.numero-1;
+    return el('tr',{},el('td',{textContent:v.numero}),el('td',{textContent:quando(v.quando)}),el('td',{className:'n'},el('b',{textContent:tempo(v.tempo_ms)})),el('td',{className:'n',textContent:seg?sinal((v.tempo_ms-o.tempo_ms)/1000,3):'–'}))}):[el('tr',{},el('td',{colSpan:4,textContent:'Nenhuma volta lida ainda.'}))]);return}
   // Volta nova: acompanha o piloto só se ele já estava olhando a mais recente.
   filtros(seguir&&ha?dados.voltas[0].pista:undefined);
   if(seguir||!volta(a))a=null;
@@ -192,9 +201,9 @@ function listar(){
   if($('ordem').value==='rapidas')g.sort((x,y)=>x.tempo_ms-y.tempo_ms);
   $('lista').querySelector('tbody').replaceChildren(...g.slice(0,500).map(v=>{
     const tr=el('tr',{className:v.id===a?'ea':''},
-      el('td',{},`Volta ${v.numero}${v.largada?' (largada)':''}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')})),
+      el('td',{},`Volta ${v.numero}${v.largada?' (largada)':''}${v.valida?'':' (inválida)'}`,el('small',{textContent:quando(v.quando)+($('carro').value==='todos'?' · '+dados.carros[v.carro]:'')})),
       el('td',{className:'n'},el('button',{className:'t',textContent:tempo(v.tempo_ms),ariaLabel:`Analisar volta de ${tempo(v.tempo_ms)}`})),
-      el('td',{className:'n',textContent:v===m?'melhor':'+'+num((v.tempo_ms-m.tempo_ms)/1000,3)}),
+      el('td',{className:'n',textContent:v===m?'melhor':sinal((v.tempo_ms-m.tempo_ms)/1000,3)}),
       el('td',{},el('button',{className:'marca',textContent:'Referência',ariaPressed:String(v.id===b),onclick:tentar(async e=>{e.stopPropagation();b=v.id;fixa=true;await escolher()})})));
     tr.onclick=tentar(async()=>{a=v.id;await escolher()});
     return tr}));
@@ -293,8 +302,10 @@ const meu=f=>document.activeElement!==f;
 async function vigiar(){
   try{
     const e=await api('estado'),v=e.vivo;
+    if(pelaTela!==(e.jogo!=='auto')||$('jogo').dataset.era!==e.jogo){pelaTela=e.jogo!=='auto';$('jogo').dataset.era=e.jogo;novas=null}
+    if(meu($('jogo')))$('jogo').value=e.jogo;$('jogo').hidden=e.simular;$('meuip').textContent=e.meu_ip||'deste computador';
     $('vivo').className=e.recebendo?'sim':'';
-    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(v.na_pista?`Gravando · volta ${Math.max(0,v.volta)} · ${v.vel} km/h`:'Conectado ao GT7, fora da pista'):e.ip?'Esperando o Gran Turismo 7…':'Informe o IP do PS5');
+    $('vivo').lastChild.textContent=(e.simular?'Demonstração. ':'')+(v?(v.na_pista?`${e.fonte} · gravando · volta ${Math.max(0,v.volta)} · ${v.vel} km/h`:`Conectado ao ${e.fonte}, fora da pista`):pelaTela?(e.le_tela?'Lendo a tela do jogo':'Leitura da tela desligada'):e.ip?'Esperando o jogo…':'Esperando o F1. Para o GT7, informe o IP do PS5');
     if(meu($('ip'))&&!$('ip').dataset.sujo)$('ip').value=e.simular?'':e.ip||'';
     $('fip').hidden=e.simular;$('tela').hidden=!e.tela||e.simular;
     radio(e.radio);
@@ -305,6 +316,7 @@ async function vigiar(){
 }
 $('ip').oninput=()=>{$('ip').dataset.sujo=1};
 $('fip').onsubmit=tentar(async()=>{await api('ip',{ip:$('ip').value});delete $('ip').dataset.sujo;$('ip').blur()});
+$('jogo').onchange=tentar(async()=>{await api('jogo',{jogo:$('jogo').value});$('jogo').blur()});
 $('voz').onchange=tentar(()=>api('radio',{voz:$('voz').checked}));
 $('aovivo').onchange=tentar(()=>api('radio',{ao_vivo:$('aovivo').checked}));
 $('duracao').onchange=tentar(()=>api('radio',{duracao:+$('duracao').value}));
@@ -319,7 +331,7 @@ for(const q of document.querySelectorAll('[data-nomear]'))q.onclick=tentar(async
   if(n!=null&&n.trim()){await api('nomear',{tipo:t,id:+id,nome:n});await recarregar()}});
 $('apagar').onclick=tentar(async()=>{const v=volta(a);if(v&&confirm(`Apagar a volta de ${tempo(v.tempo_ms)}? Não dá para desfazer.`)){await api('apagar',{id:a});await recarregar()}});
 $('tela').onclick=tentar(()=>api('tela',{}));
-$('encerrar').onclick=tentar(async()=>{if(confirm('Encerrar o Voltas GT7? As próximas voltas não serão gravadas.'))await api('encerrar',{})});
+$('encerrar').onclick=tentar(async()=>{if(confirm('Encerrar o TeleMatos? As próximas voltas não serão gravadas.'))await api('encerrar',{})});
 new ResizeObserver(()=>{if($('graficos').clientWidth!==largura)desenhar()}).observe($('graficos'));
 vigiar();
 }
