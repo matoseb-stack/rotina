@@ -21,7 +21,7 @@ display:grid;grid-template:auto minmax(0,1fr)/minmax(330px,400px) minmax(0,1fr)}
 header{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px 16px;align-items:center;padding:10px 16px;
 background:var(--papel);border-bottom:1px solid var(--linha)}
 h1{font:700 20px var(--num);margin:0;letter-spacing:-.02em}
-.inv{background:var(--tinta);color:var(--papel)}
+.inv{background:var(--tinta);color:var(--papel)!important}
 #vivo{display:flex;align-items:center;gap:8px;color:var(--fraca);flex:1}
 #vivo i{width:10px;height:10px;border-radius:50%;border:2px solid var(--fraca);flex:none}
 #vivo.sim i{background:var(--a);border-color:var(--a)}
@@ -67,7 +67,7 @@ main{overflow:auto;padding:16px}
 .volta{display:grid;grid-template-columns:auto 1fr;gap:0 10px;align-items:center}
 .volta::before{content:"";width:26px;height:3px;background:var(--c)}
 .volta b{font:700 26px/1.2 var(--num)}
-.volta span{grid-column:2;color:var(--fraca);font-size:13px}
+.volta>span{grid-column:2;color:var(--fraca);font-size:13px}
 #dif{font:700 26px/1.2 var(--num)}
 .acoes{margin-left:auto;display:flex;gap:8px;flex-wrap:wrap}
 .acoes a{color:inherit;text-decoration:none;border:1px solid var(--linha);padding:6px 12px;background:var(--papel)}
