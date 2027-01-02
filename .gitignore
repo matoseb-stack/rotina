@@ -5,3 +5,5 @@ dist
 *.tsbuildinfo
 dist-artifact
 bot/data.json
+__pycache__
+*.traducao-parcial

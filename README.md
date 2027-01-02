@@ -20,6 +20,7 @@ Abra o endereço mostrado no terminal (normalmente http://localhost:5173).
 - `/rotina` Minha rotina: "Nova tarefa" abre uma janela com sugestões prontas, seletor de horário por período
   (Manhã, Tarde, Noite), escolha de hora e minutos com um toque e quando avisar (na hora, 5, 15 ou 30 min antes).
 - `/progresso` Progresso: gráfico dos últimos 7 dias e sequência de dias com 100%.
+- `/tradutor` Tradutor de EPUB: traduz livros do inglês para o português no próprio navegador, também no iPhone.
 - `/avisos` Avisos: conectar o bot de WhatsApp, avisos no navegador e o servidor do bot.
 
 As tarefas se repetem todo dia. O "feito" recomeça a cada novo dia, e o histórico de cada data fica guardado.
@@ -99,3 +100,9 @@ App Android nativo para tablet, em Jetpack Compose, com cotações em tempo real
 **Link: https://matoseb-stack.github.io/rotina/investimentos/**
 
 Versão web em Next.js + Tailwind com cotações e gráficos reais da B3 e dos EUA (ações e ETFs), dólar, indicadores do Banco Central, central de notícias com 10 veículos, faixa de última hora e resumo do dia, em tema claro ou escuro. Veja [`web-investimentos/`](web-investimentos/README.md).
+
+
+## Tradutor de EPUB
+
+Programa em Python que traduz livros EPUB do inglês para o português, com janela ou pelo terminal. No celular, use a página
+[`/tradutor`](https://matoseb-stack.github.io/rotina/tradutor) do site. Veja [`tradutor-epub/`](tradutor-epub/README.md).
